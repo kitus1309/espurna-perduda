@@ -1,5 +1,10 @@
 import { spirit } from './spirit.js';
 import { PROLOGUE, CHAPTERS, REVEAL_LETTER, WRAPS } from './story.js';
+import { createSim } from './sim.js';
+
+const DEMO = new URLSearchParams(location.search).has('demo');
+const sim = DEMO ? createSim(() => load()) : null;
+let peek = false;
 
 const SB = 'https://qzzgtmmvtqctpqhirqqv.supabase.co';
 const KEY = 'sb_publishable_MFy0QL_Mjsq6A1fbKMSPNQ_P_M0cz2S';
@@ -16,13 +21,15 @@ const ERR = {
 };
 
 // ---------- estat local ----------
+const PFX = DEMO ? 'demo-' : 'esp-';
 const LS = {
-  get(k, d = null) { try { const v = localStorage.getItem('esp-' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('esp-' + k, JSON.stringify(v)); } catch {} },
-  del(k) { try { localStorage.removeItem('esp-' + k); } catch {} },
+  get(k, d = null) { try { const v = localStorage.getItem(PFX + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(PFX + k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(PFX + k); } catch {} },
 };
 const qs = new URLSearchParams(location.search);
-if (qs.get('t')) { LS.set('token', qs.get('t')); if (qs.get('m')) LS.set('admin', qs.get('m')); history.replaceState(null, '', location.pathname); }
+if (DEMO) { ['token', 'admin', 'onboarded', 'seen', 'tab'].forEach(k => LS.del(k)); LS.set('token', 'demo'); LS.set('admin', 'demo-admin'); }
+else if (qs.get('t')) { LS.set('token', qs.get('t')); if (qs.get('m')) LS.set('admin', qs.get('m')); history.replaceState(null, '', location.pathname); }
 let token = LS.get('token'), admin = LS.get('admin');
 let S = null, A = null, tab = LS.get('tab', 'home'), view = null, installEvt = null, armed = null;
 
@@ -42,12 +49,13 @@ function daysLeft() {
 }
 
 async function api(fn, args) {
+  if (DEMO) { try { return await sim.api(fn, args); } catch (e) { const x = new Error(ERR[e.sim] || 'Alguna cosa ha fallat.'); x.code = e.sim; throw x; } }
   const r = await fetch(`${SB}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
   const txt = await r.text(); const j = txt ? JSON.parse(txt) : null;
   if (!r.ok) { const code = (j?.message || '').trim(); const e = new Error(ERR[code] || 'Alguna cosa ha fallat. Torna-ho a provar.'); e.code = code; throw e; }
   return j;
 }
-function flush() { fetch(`${SB}/functions/v1/nadal-push`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ token: admin || token }) }).catch(() => {}); }
+function flush() { if (DEMO) return; fetch(`${SB}/functions/v1/nadal-push`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ token: admin || token }) }).catch(() => {}); }
 
 async function load(force) {
   if (!token) return render();
@@ -96,6 +104,17 @@ function render() {
   else app.innerHTML = ({ home, busti, regal, alia, mural }[tab] || home)();
   if (tab === 'busti' && !view && S.letters.length) LS.set('seen', Math.max(...S.letters.map(l => l.id)));
   renderTabs();
+  if (DEMO) renderDirector();
+}
+
+function renderDirector() {
+  let d = $('#director');
+  if (!d) { d = document.createElement('div'); d.id = 'director'; document.body.prepend(d); document.body.classList.add('demo'); }
+  const done = S.game.status === 'revealed';
+  d.innerHTML = `<div class="dt"><b>Simulació</b> · ${esc(sim.where())} · ets l'Anna, amb 5 amics robot${peek && S.game.status !== 'lobby' ? ` · <span class="peek">qui et protegeix: ${esc(sim.santaName())}</span>` : ''}</div>
+    <div class="row">${done ? '' : `<button class="btn sm" data-act="sim-next">Avança: ${esc(sim.label())}</button>`}
+    ${S.game.status !== 'lobby' && !done ? `<button class="btn sm ghost" data-act="sim-peek">${peek ? 'Amaga' : 'Fes trampa'}</button>` : ''}
+    <button class="btn sm ghost" data-act="sim-reset">Torna a començar</button><a class="btn sm ghost" href="./">Surt</a></div>`;
 }
 
 function welcome() {
@@ -106,7 +125,7 @@ function welcome() {
     <p class="muted">Un amic invisible on, entre tots, heu de tornar la màgia a l'Esperit de Nadal.</p>
   </section>
   ${mode === 'start' ? `<div class="letter"><div class="eyebrow">Una carta amb la tinta mig glaçada</div><h3>${PROLOGUE.title}</h3>${paras(PROLOGUE.letter.slice(0, 3))}<p class="sig">L'Esperit de Nadal</p></div>
-    <div class="stack"><button class="btn wide" data-view="join">Tinc un codi de joc</button><button class="btn ghost wide" data-view="create">Crear un joc nou</button></div>` : ''}
+    <div class="stack"><button class="btn wide" data-view="join">Tinc un codi de joc</button><button class="btn ghost wide" data-view="create">Crear un joc nou</button><a class="btn ghost wide" href="?demo">Prova una partida simulada</a></div>` : ''}
   ${mode === 'join' ? `<form class="card" data-form="join"><h2>Entra al joc</h2>
     <label for="j-code">Codi del joc</label><input id="j-code" name="code" autocomplete="off" autocapitalize="characters" maxlength="5" required placeholder="Ex.: K7MQ2">
     <label for="j-name">El teu nom (el que coneix el grup)</label><input id="j-name" name="name" maxlength="40" required>
@@ -122,6 +141,7 @@ function welcome() {
 
 function myLink() { return `${location.origin}${location.pathname}?t=${token}${admin ? '&m=' + admin : ''}`; }
 function setupCard() {
+  if (DEMO) return `<div class="card"><h3>El teu racó</h3><p class="small muted">Aquí, al joc de debò, hi ha el botó per activar les notificacions, instal·lar l'app i copiar el teu enllaç secret.</p></div>`;
   const notif = S.push ? '<p>Notificacions activades.</p>'
     : isIOS && !standalone ? '<p class="hint">Per rebre notificacions a l’iPhone, primer instal·la l’app: toca <b>Compartir</b> i després <b>Afegeix a la pantalla d’inici</b>. Obre-la des de la icona i torna aquí.</p>'
     : '<button class="btn sm" data-act="push">Activa les notificacions</button>';
@@ -285,6 +305,10 @@ document.addEventListener('click', async e => {
   const id = t.dataset.id;
   switch (t.dataset.act) {
     case 'retry': load(true); break;
+    case 'sim-next': { const before = S.game.status; sim.advance(); armed = null; tab = 'home'; await load(true); scrollTo(0, 0);
+      toast(before === 'lobby' ? 'Sorteig fet! Mira la pestanya Regal.' : S.game.status === 'revealed' ? 'Comença la Revelació!' : `Capítol ${S.game.chapter} obert. Els robots ja hi treballen…`); break; }
+    case 'sim-peek': peek = !peek; render(); break;
+    case 'sim-reset': sim.reset(); peek = false; LS.del('onboarded'); LS.del('seen'); tab = 'home'; view = null; await load(true); scrollTo(0, 0); break;
     case 'onboarded': LS.set('onboarded', true); view = null; tab = 'home'; render(); break;
     case 'push': enablePush(); break;
     case 'install': installEvt?.prompt(); installEvt = null; break;

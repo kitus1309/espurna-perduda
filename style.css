@@ -99,4 +99,11 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--gold);outline-of
 .hint{font-size:14px;color:var(--muted);background:#ffffff0a;border-radius:12px;padding:10px 12px}
 details summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center}
 hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+#director{position:sticky;top:0;z-index:6;background:#ffc861;color:#2a2140;padding:calc(env(safe-area-inset-top) + 8px) 12px 10px;box-shadow:0 6px 20px #0006}
+#director .dt{font-size:14px;margin-bottom:6px;max-width:560px;margin-inline:auto}
+#director .row{max-width:560px;margin:0 auto;gap:6px}
+#director .btn{background:#2a2140;color:#fff;box-shadow:none;min-height:40px}
+#director .btn.ghost{background:transparent;color:#2a2140;border-color:#2a214066}
+#director .peek{background:#c8323a;color:#fff;padding:1px 8px;border-radius:8px;font-weight:800}
+body.demo main{padding-top:14px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
