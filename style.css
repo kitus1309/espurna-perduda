@@ -15,7 +15,7 @@ p{margin:0 0 10px}.muted{color:var(--muted)}.small{font-size:14px}.lead{font-siz
 .loading{text-align:center;margin-top:40vh;color:var(--muted)}
 .hero{text-align:center}.hero img.big,.tpic img.big{width:min(44vw,190px);max-height:30vh;object-fit:contain;height:auto;display:block;margin:0 auto}
 .tut{text-align:center;padding-top:6px}.tut h2{color:var(--gold)}
-.tpic{min-height:0;display:grid;place-items:center;margin:8px 0}
+.tpic{height:min(44vw,190px,30vh);display:grid;place-items:center;margin:8px 0}.tpic img{max-height:100%}
 .row3{display:flex;gap:4px;align-items:center;justify-content:center}.row3 img{width:30%;max-width:130px}.qm{font:800 64px Grandstander;color:var(--gold)}
 .dots{display:flex;gap:8px;justify-content:center;margin:16px 0}.dots span{width:9px;height:9px;border-radius:9px;background:#ffffff33}.dots span.on{background:var(--gold);width:24px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:10px 20px;border:0;border-radius:99px;font:800 17px Nunito,sans-serif;cursor:pointer;background:var(--gold);color:var(--ink);box-shadow:0 4px 0 #b9862a;text-decoration:none}
@@ -147,3 +147,7 @@ h3.sub{margin:18px 0 2px;color:var(--gold)}
 #tabs .badge.q{background:#00a896}
 .bell{background:#ffffff14;border:0;border-radius:99px;width:36px;height:36px;font-size:18px;cursor:pointer;display:grid;place-items:center}
 .toggles .kt{margin-bottom:4px}
+.steps{margin:8px 0;padding-left:20px;line-height:1.6}
+.link{background:none;border:0;color:var(--muted);text-decoration:underline;display:block;margin:12px auto 0;cursor:pointer;font:inherit}
+img{max-width:100%;height:auto}
+.tut .lead{min-height:6.6em}

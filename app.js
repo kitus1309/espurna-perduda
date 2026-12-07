@@ -32,6 +32,10 @@ const LS = {
 const FLAGS = ['onboarded', 'askSeen', 'confSeen', 'tab', 'seenFeed'];
 if (SIM) { FLAGS.forEach(k => LS.del(k)); LS.set('token', SIM.token(DEMO_I)); LS.set('admin', DEMO_I === 0 ? 'demo-admin' : null); }
 else if (qs.get('t')) { LS.set('token', qs.get('t')); if (qs.get('m')) LS.set('admin', qs.get('m')); history.replaceState(null, '', location.pathname); }
+if (!SIM && qs.get('c')) { LS.set('invite', qs.get('c').toUpperCase().slice(0, 5)); history.replaceState(null, '', location.pathname); }
+const NOU = !SIM && qs.has('nou');
+// els dibuixos del tutorial, carregats d'entrada perquè no apareguin a mitges
+['caganer', 'caganer-riu', 'caganer-radio', 'caganer-tron', 'pastor', 'bugadera', 'mula', 'castanyera', 'angel'].forEach(i => { new Image().src = `fig/${i}.webp`; });
 let token = LS.get('token'), admin = LS.get('admin');
 let storyEdit = null; // capítol de la història que s'està editant
 let pushHere = null; // aquest mòbil té els avisos activats? (null = encara no ho sabem)
@@ -48,7 +52,7 @@ const playing = () => S?.game.status === 'playing';
 const unlocked = k => playing() && !!S.game.features?.[k];
 const parseWish = w => { if (!w) return null; try { const j = JSON.parse(w); return j && typeof j === 'object' ? j : { want: w }; } catch { return { want: w }; } };
 function daysLeft() { if (!S?.game.date) return null; const [y, m, d] = S.game.date.split('-').map(Number); const n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((new Date(y, m - 1, d) - n) / 864e5); }
-const img = (id, cls = '') => `<img src="fig/${id}.webp" alt="" class="${cls}" loading="lazy">`;
+const img = (id, cls = '') => `<img src="fig/${id}.webp" alt="" class="${cls}" width="400" height="400" decoding="async">`;
 
 // ---------- servidor ----------
 async function api(fn, args) {
@@ -166,7 +170,14 @@ function tutorial() {
 }
 
 function welcome() {
-  const mode = view || 'start';
+  const code = LS.get('invite'), mode = view || (NOU ? 'create' : 'start');
+  if (mode === 'start') return `<section class="hero">${img('caganer-riu', 'big')}<h1>El Pessebre dels Secrets</h1><p class="lead">L'amic invisible del Caganer: descobreix qui s'amaga darrere de cada figura.</p></section>
+  ${isIOS && !standalone && code ? `<div class="card"><h3>📲 Primer, instal·la l’app</h3><p class="small">Només així et podrà avisar el Caganer.</p><ol class="small steps"><li>Toca <b>Compartir</b> (el quadrat amb la fletxa, a baix).</li><li>Tria <b>Afegeix a la pantalla d’inici</b>.</li><li>Obre l’app des de la icona del Caganer i posa aquest codi:</li></ol><div class="code">${esc(code)}</div></div>` : ''}
+  <form class="card" data-form="join"><h2>Entra al pessebre</h2>
+    ${code ? `<input type="hidden" name="code" value="${esc(code)}">` : `<label for="j-code">Codi</label><input id="j-code" name="code" maxlength="5" autocapitalize="characters" autocomplete="off" required placeholder="T’ho ha enviat l’organitzador">`}
+    <label for="j-name">Com et dius?</label><input id="j-name" name="name" maxlength="40" required autocomplete="given-name">
+    <button class="btn wide" style="margin-top:14px">Entra</button>${code ? `<button type="button" class="link small" data-act="other-code">Tinc un altre codi</button>` : ''}</form>
+  <div class="stack"><button class="btn ghost wide" data-act="tut-open">Com es juga?</button></div>`;
   return `<section class="hero">${img('caganer-riu', 'big')}<h1>El Pessebre dels Secrets</h1><p class="lead">L'amic invisible del Caganer: descobreix qui s'amaga darrere de cada figura.</p></section>
   ${mode === 'start' ? `<div class="stack"><button class="btn wide" data-act="tut-open">Com es juga?</button>
     <button class="btn ghost wide" data-view="join">Tinc un codi per entrar</button><button class="btn ghost wide" data-view="create">Sóc l'organitzador</button>
@@ -179,7 +190,7 @@ function welcome() {
     <label for="c-name">Nom del grup</label><input id="c-name" name="gname" maxlength="60" required>
     <label for="c-you">El teu nom</label><input id="c-you" name="you" maxlength="40" required>
     <p class="hint">Faràs de mestre de cerimònies, però també jugues: no sabràs qui és qui.</p>
-    <div class="row"><button class="btn">Crea</button><button type="button" class="btn ghost" data-view="start">Enrere</button></div></form>` : ''}`;
+    <div class="row"><button class="btn">Crea</button></div></form>` : ''}`;
 }
 
 function onboard() {
@@ -212,7 +223,7 @@ function pickWait() {
 
 function confirmScreen() {
   const c = S.confirm;
-  return `<section class="hero">${img('caganer-riu', 'big')}<p class="lead" style="margin:0">${c.correct ? 'L’has encertat! ' : 'Uix, no era qui creies! '}Darrere ${esc(figl(S.me.targetFigure))} s'amaga…</p>
+  return `<section class="hero">${img('caganer-riu', 'big')}<p class="lead" style="margin:0">${c.correct === true ? 'L’has encertat! ' : c.correct === false ? 'Uix, no era qui creies! ' : ''}Darrere ${esc(figl(S.me.targetFigure))} s'amaga…</p>
     <div class="drawname">${esc(c.name)}</div><p class="muted">Tens fins al sopar per comprar-li el regal.</p></section>
   <div class="wishcard"><div class="eyebrow">La carta de desitjos de ${esc(c.name)}</div>${wishView(parseWish(c.wish))}</div>
   <button class="btn wide" data-act="conf-seen" style="margin-top:16px">Entesos!</button>`;
@@ -354,7 +365,7 @@ function jo() {
   ${clueList(f)}
   ${me.order ? `<div class="card spy"><h3>🕵️ La teva ordre secreta</h3><p>Has de fer: <b>${esc(me.order.text)}</b></p><p class="small muted">${me.order.done == null ? 'Qui t’ha triat també la sap: et vigilarà a la propera quedada. Fes-la sense que es noti massa!' : me.order.done ? 'Complerta!' : 'No complerta: caca al cap!'}</p></div>` : ''}
   ${S.toReply.length ? `<div class="card"><h3>Preguntes que t'han fet</h3>${S.toReply.map(q => `<div class="qa"><span>${esc(q.q)}</span><b>${q.a ? esc(q.a) : '…'}</b></div>`).join('')}</div>` : ''}
-  ${unlocked('carta') || S.confirm ? (me.wish && !wishEdit ? `<div class="card"><h3>La meva carta</h3>${wishView(w)}<button class="btn sm ghost" data-act="wish-edit">Canvia-la</button></div>` : wishForm(w)) : `<div class="card locked"><h3>💌 Carta de desitjos</h3><p class="small muted" style="margin:0">El Caganer l'obrirà més endavant.</p></div>`}
+  ${S.game.status === 'revealed' ? (me.wish ? `<div class="card"><h3>La meva carta</h3>${wishView(w)}</div>` : '') : unlocked('carta') || S.confirm ? (me.wish && !wishEdit ? `<div class="card"><h3>La meva carta</h3>${wishView(w)}<button class="btn sm ghost" data-act="wish-edit">Canvia-la</button></div>` : wishForm(w)) : `<div class="card locked"><h3>💌 Carta de desitjos</h3><p class="small muted" style="margin:0">El Caganer l'obrirà més endavant.</p></div>`}
   ${setupCard()}`;
 }
 function aliats() {
@@ -370,7 +381,7 @@ function aliats() {
 function revealHTML() {
   return `${caganer('caganer-tron', '<b>El pessebre es gira!</b> Mireu qui s’amagava darrere cada figura.')}
   <div class="grid">${S.reveal.map((r, i) => `<div class="fcard flip" style="animation-delay:${0.3 + i * 0.6}s"><div class="fstage">${img(r.figure)}</div><span class="fname">${esc(fig(r.figure).name)}</span><span class="who-is">${esc(r.name)}</span><span class="small muted">regal de ${esc(r.santa || '?')}${r.guessed ? ' · ho va endevinar!' : ''}</span></div>`).join('')}</div>
-  ${adminCard()}`;
+`;
 }
 
 function adminCard() {
@@ -390,7 +401,8 @@ function adminCard() {
 
 // Pestanya d'organitzador: preguntes, què hi ha obert, preguntes personals i ordres secretes
 function adminTab() {
-  return `<h2>Organitza</h2>${adminCard()}${qEditor()}${storyCard()}${playing() ? featuresCard() + askAdminCard() + ordersCard() : ''}`;
+  if (S.game.status === 'revealed') return `<h2>Organitza</h2>${caganer('caganer-riu', '<b>El pessebre ja s’ha girat!</b> El joc s’ha acabat. Gràcies per fer de mestre de cerimònies. Bon profit i bons regals!')}`;
+  return `<h2>Organitza</h2>${adminCard()}${S.game.status === 'confirmed' ? '' : qEditor() + storyCard()}${playing() ? featuresCard() + askAdminCard() + ordersCard() : ''}`;
 }
 const KINDS = { opcions: 'Amb opcions (surt dibuixat a la figura)', veu: 'Àudio amb veu distorsionada', text: 'Resposta escrita' };
 function qEditor() {
@@ -506,11 +518,13 @@ function arm(k) { if (armed === k) { armed = null; return true; } armed = k; ren
 
 document.addEventListener('submit', async e => {
   const f = e.target.closest('form[data-form]'); if (!f) return; e.preventDefault();
+  // un sol enviament: si es toca el botó dos cops, el segon no fa res
+  if (f.dataset.busy) return; f.dataset.busy = '1'; f.querySelectorAll('button').forEach(b => { b.disabled = true; });
   const fd = new FormData(f), v = Object.fromEntries(fd);
   try {
     switch (f.dataset.form) {
-      case 'join': { const r = await api('pes_join', { p_code: v.code, p_name: v.name }); token = r.token; LS.set('token', token); FLAGS.forEach(k => LS.del(k)); view = 'tutorial'; step = 0; await load(true); break; }
-      case 'create': { const r = await api('pes_create', { p_name: v.gname, p_admin_name: v.you, p_date: null }); token = r.token; admin = r.admin_token; LS.set('token', token); LS.set('admin', admin); FLAGS.forEach(k => LS.del(k)); view = 'tutorial'; step = 0; await load(true); break; }
+      case 'join': { const r = await api('pes_join', { p_code: v.code, p_name: v.name }); token = r.token; LS.set('token', token); LS.del('invite'); FLAGS.forEach(k => LS.del(k)); view = 'tutorial'; step = 0; await load(true); break; }
+      case 'create': { const r = await api('pes_create', { p_name: v.gname, p_admin_name: v.you, p_date: null }); token = r.token; admin = r.admin_token; LS.set('token', token); LS.set('admin', admin); LS.del('invite'); if (NOU) history.replaceState(null, '', location.pathname); FLAGS.forEach(k => LS.del(k)); view = 'tutorial'; step = 0; await load(true); break; }
       case 'wish': { const w = { size: v.size || '', shoe: (v.shoe || '').trim(), color: v.color || '', likes: fd.getAll('likes'), want: (v.want || '').trim(), no: (v.no || '').trim() }; wishEdit = false; await act('pes_wish', { p_token: token, p_wish: JSON.stringify(w) }, 'Carta desada!'); break; }
       case 'ask': await act('pes_ask', { p_token: token, p_q: v.q }, 'Pregunta enviada.'); break;
       case 'say': await act('pes_ally_say', { p_token: token, p_id: +f.dataset.id, p_body: v.body }); break;
@@ -528,7 +542,7 @@ document.addEventListener('submit', async e => {
       case 'req-no': await act('pes_admin_ask_answer', { p_admin: admin, p_id: +f.dataset.id, p_accept: false, p_reply: (v.own || '').trim() || v.pick }, 'El Caganer ha dit que no.'); break;
       case 'date': await act('pes_admin_date', { p_admin: admin, p_date: v.d || null }, 'Data desada.'); break;
     }
-  } catch (err) { toast(err.message); }
+  } catch (err) { toast(err.message); } finally { delete f.dataset.busy; f.querySelectorAll('button').forEach(b => { b.disabled = false; }); }
 });
 document.addEventListener('change', async e => {
   const t = e.target;
@@ -605,7 +619,10 @@ document.addEventListener('click', async e => {
     case 'push-off': if (arm('push-off')) { try { const reg = await navigator.serviceWorker.getRegistration(); const sub = await reg?.pushManager.getSubscription(); if (sub) { await api('pes_push_remove', { p_token: token, p_endpoint: sub.endpoint }); await sub.unsubscribe(); } toast('Avisos desactivats en aquest mòbil.'); } catch { toast('No s’han pogut desactivar.'); } await checkPush(); await load(true); } break;
     case 'install': installEvt?.prompt(); installEvt = null; break;
     case 'copylink': copy(myLink(), 'Enllaç copiat.'); break;
-    case 'copycode': copy(`Entra al Pessebre dels Secrets: ${location.origin}${location.pathname} · codi ${S.game.code}`, 'Invitació copiada.'); break;
+    case 'other-code': LS.del('invite'); render(); break;
+    case 'copycode': copy(`💩 El Caganer t’espera al Pessebre dels Secrets!
+Obre l’enllaç i posa el teu nom: ${location.origin}${location.pathname}?c=${S.game.code}
+(A l’iPhone, primer afegeix-la a la pantalla d’inici i posa el codi ${S.game.code})`, 'Invitació copiada. Enganxa-la al grup!'); break;
     case 'logout': if (arm('logout')) { ['token', 'admin', ...FLAGS].forEach(k => LS.del(k)); token = admin = S = A = null; render(); } break;
   }
 });
@@ -627,5 +644,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = 
 if (!SIM && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (SIM) { SIM.subscribe(() => load()); window.addEventListener('message', e => { if (e.data === 'reset') { FLAGS.forEach(k => LS.del(k)); view = 'tutorial'; step = 0; tab = 'pessebre'; sheet = null; putKind = null; recUrl = null; load(true); } }); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
-setInterval(() => { if (!document.hidden) load(); }, SIM ? 3000 : 30000);
+setInterval(() => { if (!document.hidden) load(); }, SIM ? 3000 : 10000);
+// quan arriba un avís amb l'app oberta, es refresca de seguida
+navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'refresh') load(); });
 if (SIM) { view = 'tutorial'; load(true); } else if (token) load(true); else render();

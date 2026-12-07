@@ -1,13 +1,16 @@
-const CACHE = 'pessebre-v17';
+const CACHE = 'pessebre-v19';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'story.js', 'audio.js', 'icon-192.png', 'manifest.webmanifest'];
+// els dibuixos no canvien mai: es guarden al mòbil i no es tornen a baixar (així no parpellegen)
+const FIGS = ['caganer', 'caganer-riu', 'caganer-radio', 'caganer-tron', 'pastor', 'bugadera', 'angel', 'castanyera', 'pescador', 'melcior', 'bou', 'mula', 'filadora', 'dimoni', 'llenyataire', 'pastora', 'forner', 'patge'].map(f => `fig/${f}.webp`);
 
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll([...SHELL, ...FIGS])).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 
 // Xarxa primer per tenir sempre la versió nova; memòria cau si no hi ha connexió.
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  if (u.pathname.includes('/fig/')) { e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(n => { const c = n.clone(); caches.open(CACHE).then(cc => cc.put(e.request, c)); return n; }))); return; }
   e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(CACHE).then(cc => cc.put(e.request, c)); return r; })
     .catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
@@ -15,7 +18,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = { title: 'El Caganer', body: 'Tens novetats al pessebre.' };
   try { d = { ...d, ...e.data.json() }; } catch {}
-  e.waitUntil(self.registration.showNotification(d.title, { body: d.body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'pessebre-' + Date.now(), data: { url: './' } }));
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(cs => cs.forEach(c => c.postMessage('refresh'))).then(() => self.registration.showNotification(d.title, { body: d.body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'pessebre-' + Date.now(), data: { url: './' } })));
 });
 
 self.addEventListener('notificationclick', e => {
