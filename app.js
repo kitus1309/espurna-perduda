@@ -403,6 +403,19 @@ function revealHTML() {
 `;
 }
 
+// Qui encara no té l'app amb avisos? (🔔 = té l'app instal·lada i els avisos activats)
+function pushNag() {
+  const off = A.players.filter(p => !p.push); if (!off.length) return '<p class="small muted" style="margin-top:10px">🔔 Tothom té els avisos activats.</p>';
+  const who = S.game.status === 'lobby' ? off.map(p => p.name).join(', ') : '';
+  const msg = `💩 Ep${who ? ` ${who}` : ''}! Encara no rebeu els meus avisos, i us perdreu les preguntes, el tron i les putades.
+
+🍏 iPhone: obriu ${location.origin + location.pathname.replace(/index\.html$/, '')}?c=${A.code} amb Safari → Compartir → «Afegeix a la pantalla d'inici». Obriu l'app des de la icona del Caganer i toqueu 🔔 → «Activa els avisos».
+🤖 Android: amb Chrome → ⋮ → «Instal·la l'app» → 🔔 → «Activa els avisos».
+
+Después, «Envia'm un avís de prova». Au, espavileu!`;
+  return `<p class="small" style="margin-top:10px">🔕 ${off.length === 1 ? '1 persona encara no té' : `${off.length} persones encara no tenen`} l’app amb els avisos activats${who ? `: <b>${esc(who)}</b>` : ''}.</p>
+    <a class="btn sm ghost" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">💬 Recorda-li per WhatsApp</a>`;
+}
 function adminCard() {
   if (!admin || !A) return '';
   const g = S.game; let act = '', help = '';
@@ -412,8 +425,8 @@ function adminCard() {
   else if (g.status === 'playing') { act = `<button class="btn red" data-act="adm-confirm">${armed === 'adm-confirm' ? 'Segur? Ja no es podrà jugar més' : 'Digues a cadascú a qui regala'}</button>`; help = 'Tu manes: llança preguntes i engega coses quan vulguis. Quan faltin uns dies per al sopar, digues a cadascú a qui regala.'; }
   else if (g.status === 'confirmed') { act = `<button class="btn red" data-act="adm-reveal">${armed === 'adm-reveal' ? 'Segur? Es veurà tot' : 'Gira el pessebre!'}</button>`; help = 'El dia del sopar, tots junts.'; }
   return `<div class="card admin"><h3>Organitzador</h3><p class="small muted">Codi: <b>${esc(A.code)}</b> · ${g.status === 'lobby' ? 'Tu tampoc no sabràs qui és qui.' : 'Ara només veus figures: tu tampoc no saps qui és qui.'}</p>
-    <ul class="tasks">${A.players.map(p => `<li>${p.figure ? `${img(p.figure, 'av')}<span>${esc(fig(p.figure).name)}</span>` : `<span>${esc(p.name)}</span>`}<span class="small muted" style="margin-left:auto">${g.status === 'lobby' ? (p.hasFigure ? 'figura ✓' : 'sense figura') : g.status === 'picking' ? (p.picked ? 'ha triat ✓' : 'triant…') : g.status === 'playing' ? `${A.launched ? `${p.answered} de ${A.launched} resp.` : ''}${p.credits ? ` · ❓${p.credits}` : ''}` : ''}</span></li>`).join('')}</ul>
-    <p class="small muted" style="margin-top:10px">${help}</p><div class="row">${act}${g.status === 'lobby' ? '<button class="btn sm ghost" data-act="copycode">Copia la invitació</button>' : ''}</div>
+    <ul class="tasks">${A.players.map(p => `<li>${p.figure ? `${img(p.figure, 'av')}<span>${esc(fig(p.figure).name)}</span>` : `<span>${esc(p.name)}</span>`}<span class="small muted" style="margin-left:auto">${p.push ? '🔔' : '<span title="Sense avisos">🔕</span>'} ${g.status === 'lobby' ? (p.hasFigure ? 'figura ✓' : 'sense figura') : g.status === 'picking' ? (p.picked ? 'ha triat ✓' : 'triant…') : g.status === 'playing' ? `${A.launched ? `${p.answered} de ${A.launched} resp.` : ''}${p.credits ? ` · ❓${p.credits}` : ''}` : ''}</span></li>`).join('')}</ul>
+    ${pushNag()}<p class="small muted" style="margin-top:10px">${help}</p><div class="row">${act}${g.status === 'lobby' ? '<button class="btn sm ghost" data-act="copycode">Copia la invitació</button>' : ''}</div>
     <form class="row" data-form="date" style="margin-top:12px"><label for="adate" class="small" style="margin:0">Dia del sopar</label><input id="adate" name="d" type="date" value="${esc(g.date || '')}" style="flex:1"><button class="btn sm ghost">Desa</button></form>
     ${['lobby', 'picking'].includes(g.status) ? '<button class="btn sm ghost wide" data-act="qedit-open" style="margin-top:10px">Prepara les preguntes</button>' : ''}</div>`;
 }
