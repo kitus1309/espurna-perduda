@@ -130,6 +130,9 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
 .story p{margin:0 0 6px}.story .eyebrow{color:var(--gold2)}
 .mini{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:52px;padding:10px 16px;border-radius:16px;background:#ffffff0d;border:1px solid var(--line);color:var(--snow);font:16px Nunito,sans-serif;cursor:pointer}
 .mini b{color:var(--gold2);font-size:18px}
+.mini.gift{background:linear-gradient(135deg,#c8323a,#8f1d25);border:0;margin-top:14px;font-weight:700}
+.mini.gift b{color:#fff;font:800 24px Grandstander,sans-serif}
+.drawname{font:800 clamp(44px,14vw,72px)/1 Grandstander,sans-serif;color:var(--gold2);margin:14px 0 10px;text-shadow:0 0 30px #ffc86188;animation:rise .8s .3s both}
 .notebook{background:var(--paper);color:var(--ink);border-radius:18px;padding:6px 16px;margin:14px 0;background-image:repeating-linear-gradient(transparent 0 47px,#e8dcc6 47px 48px)}
 .notebook ul,.wishlist,.mine{list-style:none;padding:0;margin:0}
 .notebook li{display:flex;justify-content:space-between;gap:12px;padding:12px 0;align-items:baseline}

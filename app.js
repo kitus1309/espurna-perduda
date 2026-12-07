@@ -25,7 +25,7 @@ const LS = {
   del(k) { try { localStorage.removeItem(PFX + k); } catch {} },
 };
 const qs = new URLSearchParams(location.search);
-if (DEMO) { ['token', 'admin', 'onboarded', 'seenA', 'tab'].forEach(k => LS.del(k)); LS.set('token', 'demo'); LS.set('admin', 'demo-admin'); }
+if (DEMO) { ['token', 'admin', 'onboarded', 'seenA', 'tab', 'drawSeen'].forEach(k => LS.del(k)); LS.set('token', 'demo'); LS.set('admin', 'demo-admin'); }
 else if (qs.get('t')) { LS.set('token', qs.get('t')); if (qs.get('m')) LS.set('admin', qs.get('m')); history.replaceState(null, '', location.pathname); }
 let token = LS.get('token'), admin = LS.get('admin');
 let S = null, A = null, tab = LS.get('tab', 'home'), view = null, step = 0, installEvt = null, armed = null, peek = false, wishEdit = false;
@@ -108,6 +108,7 @@ function render() {
   else if (!token) app.innerHTML = welcome();
   else if (!S) return;
   else if (view === 'onboard' || !LS.get('onboarded')) { view = 'onboard'; app.innerHTML = onboard(); }
+  else if (S.giftee && S.game.status === 'drawn' && !LS.get('drawSeen')) { view = 'draw'; app.innerHTML = drawReveal(); }
   else app.innerHTML = ({ home, pistes, regal, aliats }[tab] || home)();
   if (S && !view && tab === 'pistes') { if (S.santaAnswers.length) LS.set('seenA', Math.max(...S.santaAnswers.map(a => a.id))); S.myQuestions.forEach(q => q.a && LS.set('qa' + q.id, 1)); }
   renderTabs();
@@ -186,6 +187,16 @@ function onboard() {
   <button class="btn wide" data-act="onboarded">Següent: la meva carta de desitjos</button>`;
 }
 
+function drawReveal() {
+  return `<section class="hero"><div class="pics">${spirit(25, 'md')}</div>
+    <p class="lead" style="margin:0">L'Esperit ha fet el sorteig. Has de fer el regal a…</p>
+    <div class="drawname">${esc(S.giftee.name)}</div>
+    <p class="muted">És secret: no ho diguis a ningú! Ni a ${esc(S.giftee.name)}, és clar.</p></section>
+  <div class="wishcard"><div class="eyebrow">La carta de desitjos de ${esc(S.giftee.name)}</div>${wishView(parseWish(S.giftee.wish))}</div>
+  <div class="card"><p style="margin:0"><b>Com funciona ara:</b> tu també tens algú que et fa un regal a tu, però no saps qui és. L'Esperit et farà preguntes i, amb les respostes de l'altra persona, l'hauràs d'endevinar.</p></div>
+  <button class="btn wide" data-act="draw-seen">Entesos!</button>`;
+}
+
 function chapterBar() { const c = S.game.status === 'revealed' ? 7 : S.game.chapter; return `<div class="chapters" aria-label="Ronda ${c} de 6">${[1, 2, 3, 4, 5, 6].map(i => `<span class="${i <= c ? 'on' : ''}"></span>`).join('')}</div>`; }
 
 // Quina és la pròxima cosa que ha de fer el jugador?
@@ -226,9 +237,9 @@ function home() {
       <div class="meter"><div class="lbl"><span>Màgia recuperada</span><strong>${pct}%</strong></div><div class="bar"><b style="width:${pct}%"></b></div></div>
       ${g.status === 'drawn' ? chapterBar() + `<p class="small muted" style="margin:4px 0 0">Ronda ${g.chapter} de 6${d != null && d >= 0 ? ` · ${d === 0 ? 'avui és el dia!' : `regals d’aquí a ${d} ${d === 1 ? 'dia' : 'dies'}`}` : ''}</p>` : `<p class="small muted" style="margin:4px 0 0">${esc(g.name)}</p>`}
     </div></div></section>
+  ${S.giftee ? `<button class="mini gift" data-tab="regal"><span>Fas el regal a</span><b>${esc(S.giftee.name)}</b></button>` : ''}
   ${n ? `<div class="next ${n.done ? 'done' : ''}"><div class="eyebrow">Què he de fer ara?</div><h2>${n.title}</h2>${n.body}</div>` : ''}
   ${R && g.status === 'drawn' ? `<div class="story">${gripau(g.chapter >= 3, 'xs')}<div><div class="eyebrow">Ronda ${g.chapter}: ${esc(R.title)}</div><p>${esc(R.story)}</p>${listen(R.story)}</div></div>` : ''}
-  ${S.giftee ? `<button class="mini" data-tab="regal"><span class="muted small">Regales a</span><b>${esc(S.giftee.name)}</b></button>` : ''}
   <button class="btn ghost wide" data-act="tut-open" style="margin-top:12px">Com es juga?</button>
   ${admin && A ? adminCard() : ''}
   ${setupCard()}`;
@@ -318,8 +329,8 @@ document.addEventListener('submit', async e => {
   const fd = new FormData(f), v = Object.fromEntries(fd); const b = f.querySelector('button:not([type=button])'); if (b) b.disabled = true;
   try {
     switch (f.dataset.form) {
-      case 'join': { const r = await api('nadal_join', { p_code: v.code, p_name: v.name }); token = r.token; LS.set('token', token); LS.del('onboarded'); view = 'tutorial'; step = 0; await load(true); break; }
-      case 'create': { const r = await api('nadal_create_game', { p_name: v.gname, p_date: v.date || null, p_admin_name: v.you }); token = r.token; admin = r.admin_token; LS.set('token', token); LS.set('admin', admin); LS.del('onboarded'); view = 'tutorial'; step = 0; await load(true); break; }
+      case 'join': { const r = await api('nadal_join', { p_code: v.code, p_name: v.name }); token = r.token; LS.set('token', token); LS.del('onboarded'); LS.del('drawSeen'); view = 'tutorial'; step = 0; await load(true); break; }
+      case 'create': { const r = await api('nadal_create_game', { p_name: v.gname, p_date: v.date || null, p_admin_name: v.you }); token = r.token; admin = r.admin_token; LS.set('token', token); LS.set('admin', admin); LS.del('onboarded'); LS.del('drawSeen'); view = 'tutorial'; step = 0; await load(true); break; }
       case 'wish': {
         const w = { size: v.size || '', shoe: (v.shoe || '').trim(), color: v.color || '', likes: fd.getAll('likes'), want: (v.want || '').trim(), no: (v.no || '').trim() };
         if (!w.size && !w.color && !w.likes.length && !w.want) { toast('Marca almenys una cosa.'); break; }
@@ -353,6 +364,7 @@ document.addEventListener('click', async e => {
       scrollTo(0, 0); break;
     case 'onboarded': LS.set('onboarded', true); view = null; tab = S.me.wish ? 'home' : 'regal'; LS.set('tab', tab); render(); scrollTo(0, 0); break;
     case 'ans': t.disabled = true; await act('nadal_answer_spirit', { p_token: token, p_round: +t.dataset.r, p_qidx: +t.dataset.q, p_answer: t.dataset.a }, 'Resposta enviada!'); break;
+    case 'draw-seen': LS.set('drawSeen', true); view = null; tab = 'home'; render(); scrollTo(0, 0); break;
     case 'wish-edit': wishEdit = true; render(); break;
     case 'push': enablePush(); break;
     case 'install': installEvt?.prompt(); installEvt = null; break;
@@ -371,7 +383,7 @@ document.addEventListener('click', async e => {
     case 'sim-next': { const before = S.game.status; sim.advance(); armed = null; tab = 'home'; await load(true); scrollTo(0, 0);
       toast(before === 'lobby' ? 'Sorteig fet! Ja saps a qui regales.' : S.game.status === 'revealed' ? 'Comença la revelació!' : `Ronda ${S.game.chapter}: l'Esperit té preguntes noves.`); break; }
     case 'sim-peek': peek = !peek; render(); break;
-    case 'sim-reset': sim.reset(); peek = false; wishEdit = false; LS.del('onboarded'); LS.del('seenA'); tab = 'home'; view = 'tutorial'; step = 0; await load(true); scrollTo(0, 0); break;
+    case 'sim-reset': sim.reset(); peek = false; wishEdit = false; LS.del('onboarded'); LS.del('seenA'); LS.del('drawSeen'); tab = 'home'; view = 'tutorial'; step = 0; await load(true); scrollTo(0, 0); break;
   }
 });
 
