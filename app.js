@@ -208,22 +208,22 @@ function onboard() {
 
 function pickOwn() {
   const taken = new Set(S.figures.map(f => f.figure));
-  return `${caganer('caganer-riu', `<b>Tria la teva figura.</b> Seràs aquesta figura tot el joc i ningú no sabrà que ets tu. No ho diguis!`)}
+  return `${caganer('caganer-riu', `<b>Tria la teva figura.</b> Seràs aquesta figura tot el joc i ningú sabrà que ets tu. Muts i a la gàbia, eh!`)}
   <div class="grid">${FIGURES.map(f => `<button class="fcard pick" data-act="own" data-fig="${f.id}" ${taken.has(f.id) ? 'disabled' : ''}>${taken.has(f.id) ? '<span class="ftag gray">Agafada</span>' : ''}<div class="fstage">${img(f.id)}</div><span class="fname">${esc(f.name)}</span></button>`).join('')}</div>`;
 }
 function lobby() {
   const g = S.game;
-  return `${caganer('caganer', `Ets <b>${esc(figl(S.me.figure))}</b>. Ja sou ${g.withFigure} de ${g.players} amb figura. Quan hi sigueu tots, començarem a triar a cegues.`)}
-  <div class="solo">${figCard({ figure: S.me.figure, answers: [] }, { tag: 'Tu' })}</div>
+  return `${caganer('caganer', `Ets <b>${esc(figl(S.me.figure))}</b>. Ja sou ${g.withFigure} de ${g.players} amb figura. Quan hi sigueu tots, a triar a cegues. Espavileu, que no tinc tot el dia.`)}
+  <div class="solo">${figCard({ figure: S.me.figure, answers: [] }, { tag: 'Tu' })}</div>${S.feed.length ? feedHTML() : ''}
   ${adminCard()}${setupCard()}`;
 }
 function pickTarget() {
   const own = S.me.figure;
-  return `${caganer('caganer-riu', `<b>Ara tria a cegues.</b> Toca una figura: la persona que s'hi amaga serà a qui faràs el regal. No saps qui és!`)}
+  return `${caganer('caganer-riu', `<b>Ara tria a cegues.</b> Toca una figura: qui s’hi amagui és a qui li fas el regal. I no, no saps qui és.`)}
   <div class="grid">${S.figures.filter(f => f.figure !== own).map(f => `<button class="fcard pick ${armed === 'pick' + f.figure ? 'armed' : ''}" data-act="target" data-fig="${esc(f.figure)}" ${f.chosen ? 'disabled' : ''}>${f.chosen ? '<span class="ftag gray">Ja triada</span>' : armed === 'pick' + f.figure ? '<span class="ftag">Toca de nou</span>' : ''}<div class="fstage">${img(f.figure)}</div><span class="fname">${esc(fig(f.figure).name)}</span></button>`).join('')}</div>`;
 }
 function pickWait() {
-  return `${caganer('caganer', `Has triat <b>${esc(figl(S.me.targetFigure))}</b>. Qui deu ser? Esperem que triïn tots (${S.game.picked} de ${S.game.players}).`)}
+  return `${caganer('caganer', `Has triat <b>${esc(figl(S.me.targetFigure))}</b>. Qui coi deu ser? Esperem els lents (${S.game.picked} de ${S.game.players}).`)}
   <div class="solo">${figCard(S.figures.find(f => f.figure === S.me.targetFigure), { tag: 'La teva' })}</div>${adminCard()}`;
 }
 
@@ -239,24 +239,24 @@ function confirmScreen() {
 function action() {
   const me = S.me;
   if (S.game.status === 'revealed') return null;
-  if (S.game.status === 'confirmed') return { kind: 'info', priv: true, pose: 'caganer-riu', html: `Fas el regal a <b>${esc(S.confirm?.name)}</b>. ${daysLeft() > 0 ? `Queden ${daysLeft()} dies per al sopar.` : ''}${me.wish ? '' : '<br><button class="btn sm" data-tab="jo">Omple la teva carta</button>'}` };
+  if (S.game.status === 'confirmed') return { kind: 'info', priv: true, pose: 'caganer-riu', html: `Fas el regal a <b>${esc(S.confirm?.name)}</b>. ${daysLeft() > 0 ? `Queden ${daysLeft()} dies per al sopar: mou el cul i compra-li alguna cosa decent.` : ''}${me.wish ? '' : '<br><button class="btn sm" data-tab="jo">Omple la teva carta</button>'}` };
   if (me.blocked) return { kind: 'vota', priv: true, pose: 'caganer-tron', html: rescueUI() };
   const pq = pendingQs();
   if (pq.length) { const q = pq[0]; return { kind: 'pregunta', pose: q.kind === 'veu' ? 'caganer-radio' : 'caganer-riu', html: questionUI(q, pq.length) }; }
   if (me.throne && !me.throne.used) return { kind: 'tron', priv: true, pose: 'caganer-tron', html: putadaUI() };
-  if (me.askReq?.status === 'denied' && LS.get('askSeen') !== me.askReq.id) return { kind: 'personal', priv: true, pose: 'caganer-riu', html: `Has demanat fer una pregunta personal. <b>El Caganer diu:</b><p class="order">«${esc(me.askReq.reply)}»</p><button class="btn sm" data-act="ask-seen" data-id="${me.askReq.id}">Entesos…</button>` };
+  if (me.askReq?.status === 'denied' && LS.get('askSeen') !== me.askReq.id) return { kind: 'personal', priv: true, pose: 'caganer-riu', html: `Volies fer una pregunta personal. <b>Doncs mira:</b><p class="order">«${esc(me.askReq.reply)}»</p><button class="btn sm" data-act="ask-seen" data-id="${me.askReq.id}">Vale…</button>` };
   const pend = S.toReply.find(q => !q.a);
-  if (pend) return { kind: 'personal', priv: true, pose: 'caganer-riu', html: `Algú que t'ha triat et pregunta: <b>«${esc(pend.q)}»</b><div class="chips">${['Sí', 'No', 'Potser'].map(a => `<button class="chip" data-act="reply" data-id="${pend.id}" data-a="${a}">${a}</button>`).join('')}</div>` };
+  if (pend) return { kind: 'personal', priv: true, pose: 'caganer-riu', html: `Ep, qui t’ha triat et vol tafanejar: <b>«${esc(pend.q)}»</b><div class="chips">${['Sí', 'No', 'Potser'].map(a => `<button class="chip" data-act="reply" data-id="${pend.id}" data-a="${a}">${a}</button>`).join('')}</div>` };
   const vote = S.feed.find(f => f.vote && !f.vote.isMe && f.vote.mine == null);
   if (vote) return { kind: 'vota', pose: 'caganer-riu', html: voteUI(vote.vote), vote: vote.vote.attack };
-  if (me.order && me.order.done == null) return { kind: 'ordre', priv: true, pose: 'caganer', html: `<b>La teva ordre secreta</b> per a la propera quedada:<p class="order">${esc(me.order.text)}</p><span class="small">Després de la quedada, digues la veritat:</span><div class="chips"><button class="chip" data-act="order" data-done="1">L'he complerta</button><button class="chip" data-act="order" data-done="0">No l'he complerta 💩</button></div>` };
-  if (me.askCredits > 0) return { kind: 'personal', priv: true, pose: 'caganer-riu', html: `Tens <b>${me.askCredits > 1 ? `${me.askCredits} preguntes de sí o no guardades` : 'una pregunta de sí o no guardada'}</b> ${esc(perA(me.targetFigure))}. Fes-la ara o guarda-la per quan vulguis.<br><button class="btn sm" data-tab="investiga">Pregunta-li</button>` };
+  if (me.order && me.order.done == null) return { kind: 'ordre', priv: true, pose: 'caganer', html: `<b>Tinc una feineta per a tu</b> a la propera quedada. Que no t’enxampin:<p class="order">${esc(me.order.text)}</p><span class="small">Després, digues la veritat, que t’estic vigilant:</span><div class="chips"><button class="chip" data-act="order" data-done="1">L'he complerta</button><button class="chip" data-act="order" data-done="0">No l'he complerta 💩</button></div>` };
+  if (me.askCredits > 0) return { kind: 'personal', priv: true, pose: 'caganer-riu', html: `Tens <b>${me.askCredits > 1 ? `${me.askCredits} preguntes de sí o no guardades` : 'una pregunta de sí o no guardada'}</b> ${esc(perA(me.targetFigure))}. Fes-la ara o guarda-te-la, tu mateix.<br><button class="btn sm" data-tab="investiga">Pregunta-li</button>` };
   const inv = S.alliances.find(a => a.status === 'pending' && !a.mine);
   if (inv) return { kind: 'aliats', priv: true, pose: 'caganer-riu', html: `<b>${esc(fig(inv.other).name)}</b> vol ser el teu aliat.<br><button class="btn sm" data-tab="aliats">Mira-ho</button>` };
-  if (unlocked('carta') && !me.wish) return { kind: 'nou', priv: true, pose: 'caganer', html: `Omple la teva <b>carta de desitjos</b>. La veurà qui et regala quan sàpiga que ets tu.<br><button class="btn sm" data-tab="jo">Omple-la</button>` };
-  if (unlocked('aposta') && !me.guess) return { kind: 'nou', priv: true, pose: 'caganer-riu', html: `Últim pas: <b>qui s'amaga darrere ${esc(figl(me.targetFigure))}?</b><br><button class="btn sm" data-tab="investiga">Fes l'aposta</button>` };
-  if (playing() && !S.questions.length) return { pose: 'caganer', html: `El pessebre ja està muntat. <b>Estigues atent:</b> d'un moment a l'altre faré la primera pregunta, i qui respongui primer seurà al meu tron.` };
-  return { pose: 'caganer', html: `Ja ho tens tot fet. Mentrestant, repassa les <b>pistes de la teva figura</b> i estigues atent al que passa aquí sota.` };
+  if (unlocked('carta') && !me.wish) return { kind: 'nou', priv: true, pose: 'caganer', html: `Omple la <b>carta de desitjos</b>, que si no et regalaran mitjons. La veurà qui et regala.<br><button class="btn sm" data-tab="jo">Omple-la</button>` };
+  if (unlocked('aposta') && !me.guess) return { kind: 'nou', priv: true, pose: 'caganer-riu', html: `Va, mulla’t: <b>qui s’amaga darrere ${esc(figl(me.targetFigure))}?</b><br><button class="btn sm" data-tab="investiga">Fes l'aposta</button>` };
+  if (playing() && !S.questions.length) return { pose: 'caganer', html: `Pessebre muntat. <b>Ull viu:</b> en qualsevol moment llanço la primera pregunta, i qui respongui primer seu al meu tron.` };
+  return { pose: 'caganer', html: `De moment ja està. Repassa les <b>pistes de la teva figura</b> i no perdis de vista el que passa aquí sota.` };
 }
 function questionUI(Q, left) {
   const head = `<span class="small">${Q.kind === 'veu' ? 'Ràdio Caganer · la teva veu sortirà distorsionada' : Q.kind === 'opcions' ? 'Vesteix la teva figura' : 'Pregunta del Caganer'}${left > 1 ? ` · en queden ${left}` : ''}</span><p class="bigq">${esc(Q.q)}</p>`;
@@ -268,9 +268,9 @@ function questionUI(Q, left) {
       <details class="small" style="margin-top:8px"><summary>No puc gravar ara</summary><form data-form="radiotxt" data-q="${Q.id}" class="row"><input name="t" maxlength="140" required placeholder="Escriu-ho i el Caganer ho llegirà" style="flex:1"><button class="btn sm">Envia</button></form></details>`);
 }
 function putadaUI() {
-  if (!putKind) return `<b>Seus al Tron del Caganer!</b> Tria una putada:<div class="puts">${PUTADES.map(p => `<button class="put" data-act="put" data-k="${p.id}"><span>${p.e}</span><b>${esc(p.title)}</b><small>${esc(p.text)}</small></button>`).join('')}</div>`;
+  if (!putKind) return `<b>Collons, has guanyat el tron!</b> Va, fot-li una putada a algú:<div class="puts">${PUTADES.map(p => `<button class="put" data-act="put" data-k="${p.id}"><span>${p.e}</span><b>${esc(p.title)}</b><small>${esc(p.text)}</small></button>`).join('')}</div>`;
   const p = PUTADES.find(x => x.id === putKind);
-  return `<b>${p.e} ${esc(p.title)}</b>: a quina figura?${putKind === 'rumor' ? '<input id="rumor" maxlength="140" placeholder="Diuen que…" style="margin:8px 0">' : ''}
+  return `<b>${p.e} ${esc(p.title)}</b>: a qui li fotem?${putKind === 'rumor' ? '<input id="rumor" maxlength="140" placeholder="Diuen que…" style="margin:8px 0">' : ''}
     <div class="minigrid">${S.figures.filter(f => !f.mine).map(f => `<button class="mini-f" data-act="victim" data-fig="${esc(f.figure)}">${img(f.figure)}<span>${esc(fig(f.figure).name)}</span></button>`).join('')}</div>
     <button class="btn sm ghost" data-act="put" data-k="">Enrere</button>`;
 }
@@ -278,14 +278,14 @@ function putadaUI() {
 const voteLeft = v => { if (!v.deadline) return ''; const m = Math.max(0, Math.round((new Date(v.deadline) - Date.now()) / 6e4)); return m >= 60 ? `queden ${Math.round(m / 60)} h` : `queden ${m} min`; };
 const votesNeeded = () => Math.floor((S.game.players - 1) / 2) + 1;
 function voteUI(v) {
-  return `<b>🗳️ Votació!</b> ${esc(fig(v.figure).name)} ha fet el repte per desbloquejar-se:<p class="order">${esc(v.rescat)}</p>
+  return `<b>🗳️ A votar!</b> ${esc(fig(v.figure).name)} ha fet el repte per sortir de la garjola:<p class="order">${esc(v.rescat)}</p>
     <img class="vphoto" src="${esc(v.photo)}" alt="Foto del repte">
-    <span class="small">La deixem lliure? Calen ${votesNeeded()} vots a favor. Ara: ${v.yes} sí · ${v.no} no. Per votar, ${voteLeft(v)}: si no vota tothom, guanya el que tingui més vots (i si hi ha empat, queda lliure).</span>
+    <span class="small">La deixem anar? Calen ${votesNeeded()} vots a favor. Ara: ${v.yes} sí · ${v.no} no. Per votar, ${voteLeft(v)}: si no vota tothom, guanya el que tingui més vots (i si hi ha empat, queda lliure).</span>
     <div class="chips"><button class="chip" data-act="vote" data-id="${v.attack}" data-y="1">👍 Sí, lliure</button><button class="chip" data-act="vote" data-id="${v.attack}" data-y="0">👎 Que ho repeteixi</button></div>`;
 }
 function rescueUI() {
   const b = S.me.block, mine = S.feed.find(f => f.vote?.isMe)?.vote;
-  return `<b>🔒 T'han bloquejat!</b> No pots jugar fins que el grup t'alliberi. Fes aquest repte i envia'n la foto:<p class="order">${esc(b?.rescat)}</p><p class="hint">⚠️ Que no se’t vegi la cara ni res que et delati (mans, roba, casa…). Si et reconeixen, tothom sabrà quina figura ets!</p>
+  return `<b>🔒 Uix, t’han enxampat!</b> Quiet aquí fins que facis el repte i el grup et deixi anar:<p class="order">${esc(b?.rescat)}</p><p class="hint">⚠️ Que no se’t vegi la cara ni res que et delati (mans, roba, casa…). Si et reconeixen, tothom sabrà quina figura ets!</p>
     ${b?.photo ? `<span class="small">Foto enviada! El grup està votant: ${mine ? `${mine.yes} sí · ${mine.no} no (calen ${votesNeeded()} sí, ${voteLeft(mine)})` : 'esperant vots…'}</span>`
       : `<div class="row"><label class="btn sm">📷 Fes la foto<input type="file" accept="image/*" capture="environment" data-act="rescue" hidden></label>${SIM ? '<button class="btn sm ghost" data-act="demo-photo">Usa una foto de prova</button>' : ''}</div>`}`;
 }
@@ -398,7 +398,7 @@ function aliats() {
   ${theirs.map(f => `<h3 class="sub">🔍 La figura que investiga ${one ? 'el teu aliat' : 'un dels teus aliats'}</h3><div class="solo">${figCard(f, { tag: 'Del teu aliat' })}</div>${clueList(f)}`).join('')}`;
 }
 function revealHTML() {
-  return `${caganer('caganer-tron', `<b>El pessebre es gira!</b> Mireu qui s’amagava darrere cada figura.<br><br>${esc(FINAL)}`, 'historia')}
+  return `${caganer('caganer-tron', `<b>Es gira el pessebre!</b> Mireu qui collons s’amagava darrere cada figura.<br><br>${esc(FINAL)}`, 'historia')}
   <div class="grid">${S.reveal.map((r, i) => `<div class="fcard flip" style="animation-delay:${0.3 + i * 0.6}s"><div class="fstage">${img(r.figure)}</div><span class="fname">${esc(fig(r.figure).name)}</span><span class="who-is">${esc(r.name)}</span><span class="small muted">regal de ${esc(r.santa || '?')}${r.guessed ? ' · ho va endevinar!' : ''}</span></div>`).join('')}</div>
 `;
 }
@@ -420,7 +420,7 @@ function adminCard() {
 
 // Pestanya d'organitzador: preguntes, què hi ha obert, preguntes personals i ordres secretes
 function adminTab() {
-  if (S.game.status === 'revealed') return `<h2>Organitza</h2>${caganer('caganer-riu', '<b>El pessebre ja s’ha girat!</b> El joc s’ha acabat. Gràcies per fer de mestre de cerimònies. Bon profit i bons regals!')}`;
+  if (S.game.status === 'revealed') return `<h2>Organitza</h2>${caganer('caganer-riu', '<b>Pessebre girat!</b> S’ha acabat el joc. Gràcies per fer de mestre de cerimònies, crack. Bon profit!')}`;
   return `<h2>Organitza</h2>${adminCard()}${S.game.status === 'confirmed' ? '' : qEditor() + storyCard()}${playing() ? featuresCard() + askAdminCard() + ordersCard() : ''}`;
 }
 const KINDS = { opcions: 'Amb opcions (surt dibuixat a la figura)', veu: 'Àudio amb veu distorsionada', text: 'Resposta escrita' };
@@ -458,13 +458,13 @@ function qEditor() {
 }
 // La història: capítols que el Caganer explica a tothom quan l'organitzador vol
 function storyCard() {
-  const can = !['lobby', 'revealed'].includes(S.game.status), list = A.story || [];
+  const can = S.game.status !== 'revealed', list = A.story || [];
   const form = s => `<form class="qform" data-form="story" data-id="${s?.id ?? ''}"><textarea name="t" rows="4" maxlength="600" required aria-label="Capítol de la història" placeholder="Ex.: Avui he vist el Pastor menjant-se els torrons d’amagat…">${esc(s?.text || '')}</textarea>
     <div class="row" style="margin-top:8px"><button class="btn sm">Desa</button><button type="button" class="btn sm ghost" data-act="story-cancel">Cancel·la</button></div></form>`;
   const row = s => storyEdit?.id === s.id ? form(s) : `<div class="qrow ${s.told ? 'done' : ''}"><div><span>${esc(s.text)}</span><br><span class="small">${s.told ? '✅ Ja explicat' : '⏳ Per explicar'}</span></div>
     ${s.told ? '' : `<div class="qbtns">${can ? `<button class="btn sm" data-act="story-tell" data-id="${s.id}">${armed === 'story' + s.id ? 'Segur?' : 'Explica-ho ara'}</button>` : ''}<button class="btn sm ghost" data-act="story-edit" data-id="${s.id}">Edita</button><button class="btn sm ghost" data-act="story-del" data-id="${s.id}">${armed === 'sdel' + s.id ? 'Segur?' : 'Esborra'}</button></div>`}</div>`;
   const next = list.filter(s => !s.told), told = list.filter(s => s.told);
-  return `<div class="card k" style="--k:${KIND.historia.c}">${kindTag('historia')}<h3>La història del Caganer</h3><p class="small muted">Capítols que el Caganer explica a tothom quan tu vulguis: surten a les notícies i arriben amb un avís. ${can ? '' : 'Els podràs explicar quan comenci la tria a cegues.'}</p>
+  return `<div class="card k" style="--k:${KIND.historia.c}">${kindTag('historia')}<h3>La història del Caganer</h3><p class="small muted">Capítols que el Caganer explica a tothom quan tu vulguis: surten a les notícies i arriben amb un avís. </p>
     ${next.length ? `<div class="qround"><h4>Per explicar</h4>${next.map(row).join('')}</div>` : ''}
     <div class="qround">${storyEdit && storyEdit.id == null ? form(null) : '<button class="btn sm ghost" data-act="story-add">+ Afegeix un capítol</button>'}</div>
     ${told.length ? `<div class="qround"><h4>Ja explicats</h4>${told.map(row).join('')}</div>` : ''}</div>`;

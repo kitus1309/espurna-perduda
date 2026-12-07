@@ -21,11 +21,11 @@ export const fig = id => FIGURES.find(f => f.id === id) || { id, name: id };
 export const figl = id => { const n = fig(id).name; return n[0].toLowerCase() + n.slice(1); }; // a mig frase: «el Pastor»
 
 export const TUTORIAL = [
-  { pic: 'caganer', title: 'Sóc el Caganer', text: 'Cada Nadal m’amaguen en un racó del pessebre. Aquest any m’he cansat: el pessebre el munto jo, i les figures sereu vosaltres.' },
-  { pic: 'figures', title: 'Tria la teva figura', text: 'Seràs una figura del pessebre. Ningú no sabrà quina ets: aquest és el secret.' },
-  { pic: 'gift', title: 'Tria a cegues a qui regales', text: 'Després agafaràs una altra figura. La persona que s’hi amaga és a qui faràs el regal… però no saps qui és!' },
-  { pic: 'pistes', title: 'Descobreix-ho amb pistes', text: 'Aniré fent preguntes: les figures es vesteixen, parlen per la meva ràdio i compleixen ordres secretes. Observa i endevina.' },
-  { pic: 'tron', title: 'I compte amb el meu tron', text: 'Qui respon primer cada pregunta seu al meu tron i pot fer una putada a qui vulgui. Mua-ha-ha.' },
+  { pic: 'caganer', title: 'Ei, sóc el Caganer', text: 'Cada Nadal al racó, amb el cul a l’aire. Doncs prou: aquest any el pessebre el munto jo, i les figures sereu vosaltres.' },
+  { pic: 'figures', title: 'Tria la teva figura', text: 'Seràs una figura del pessebre. Ningú sabrà quina, així que muts i a la gàbia.' },
+  { pic: 'gift', title: 'Tria a cegues a qui regales', text: 'Després n’agafaràs una altra a cegues. Qui s’hi amagui és a qui li fas el regal… i no en tens ni idea.' },
+  { pic: 'pistes', title: 'Pistes, pistes i més pistes', text: 'Aniré fent preguntes: les figures es vesteixen, parlen per la meva ràdio i fan ordres secretes. Ulls oberts i a endevinar.' },
+  { pic: 'tron', title: 'I compte amb el meu tron', text: 'Qui respon primer seu al meu tron i pot fotre una putada a qui li doni la gana. Mua-ha-ha.' },
 ];
 
 // Coses que l'organitzador engega quan vol (al principi totes apagades)
@@ -58,26 +58,26 @@ export const DEFAULT_QS = [
 
 // La història del Caganer: capítols d'exemple que l'organitzador explica quan vol (els pot canviar)
 export const HISTORIA = [
-  'Cada Nadal m’amaguen darrere la cova, com si em fes vergonya. Doncs aquest any s’ha acabat: el pessebre el munto jo… i les figures sou vosaltres. Mua-ha-ha.',
-  'Ahir a la nit vaig sentir xiuxiuejar el bou i la mula. Diuen que alguna figura d’aquest pessebre no és qui sembla. Jo ja ho sé tot. Vosaltres, encara no.',
-  'He trobat un mitjó desaparellat al costat del riu de paper de plata. Qui va descalç pel pessebre? Les pistes són per tot arreu: només cal mirar bé.',
-  'Els Reis m’han escrit: el camell s’ha perdut i en Melcior està de molt mal humor. Si veieu un camell, no em digueu res: ja en tinc prou amb les vostres figures.',
-  'Notícia d’última hora: algú ha intentat moure’m del meu racó. Ho pagarà car. El meu tron té memòria.',
-  'Queden pocs dies. Les figures ja gairebé estan vestides i jo ja sé qui s’amaga darrere de cadascuna. Afineu l’olfacte… i no precisament pel meu cantó.',
-  'Demà s’acaba el misteri. Prepareu els regals, que el pessebre està a punt de girar-se.',
+  'Cada Nadal m’amaguen darrere la cova, com si fes vergonya. Doncs s’ha acabat, collons: aquest any el pessebre el munto jo… i les figures sou vosaltres. Mua-ha-ha.',
+  'Ahir a la nit el bou i la mula xiuxiuejaven. Diuen que alguna figura d’aquest pessebre no és qui sembla. Jo ja ho sé tot. Vosaltres, ni idea.',
+  'He trobat un mitjó desaparellat al costat del riu de paper de plata. Qui coi va descalç pel pessebre? Les pistes són per tot arreu: només cal obrir els ulls.',
+  'Els Reis m’han escrit: el camell s’ha perdut i en Melcior està que trina. Si veieu un camell, no m’ho digueu: ja tinc prou feina amb vosaltres.',
+  'Última hora: algú ha intentat moure’m del meu racó. Ho pagarà car. El meu tron té memòria, i jo molt mala llet.',
+  'Queden quatre dies. Jo ja sé qui s’amaga darrere de cada figura. Vosaltres afineu l’olfacte… però no pel meu cantó, que fa pudor.',
+  'Demà s’acaba el misteri. Compreu els regals d’una vegada, que el pessebre està a punt de girar-se.',
 ];
 
 // Epíleg: el que diu el Caganer quan es gira el pessebre (el dia del sopar)
-export const FINAL = 'Doncs ja està: el pessebre s’ha girat i tots els secrets són a la vista. Jo torno al meu racó, com cada any… però aquest Nadal m’ho he passat de por. Bon profit, bons regals i compte on trepitgeu. Mua-ha-ha!';
+export const FINAL = 'Ja està, nanos: el pessebre s’ha girat i els secrets són a la vista. Jo me’n torno al meu racó a fer el de sempre… però aquest Nadal m’ho he passat de collons. Bon profit, bons regals i compte on trepitgeu. Mua-ha-ha!';
 
 // Quan algú demana fer una pregunta personal i l'organitzador diu que no, el Caganer contesta així
 export const CAGANER_NO = [
-  'Ara no, que estic ocupat fent les meves coses.',
-  'He mirat el teu historial i… no.',
+  'Ara no, que estic cagant.',
+  'He mirat el teu historial i… ni de conya.',
   'Primer porta’m uns torrons. Després en parlem.',
-  'La ràdio pirata està saturada. Torna-ho a provar més tard.',
-  'El tió diu que aquest any no t’has portat prou bé.',
-  'Massa curiositat fa mal de panxa. Espera’t una mica.',
+  'La ràdio pirata està petada. Torna-ho a provar més tard.',
+  'El tió diu que aquest any t’has portat com el cul.',
+  'Massa curiositat fa mal de panxa. I d’això jo en sé un niu.',
 ];
 
 // Ordres secretes per a la propera quedada
