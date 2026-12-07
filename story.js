@@ -24,60 +24,58 @@ export const TUTORIAL = [
   { pic: 'caganer', title: 'Sóc el Caganer', text: 'Cada Nadal m’amaguen en un racó del pessebre. Aquest any m’he cansat: el pessebre el munto jo, i les figures sereu vosaltres.' },
   { pic: 'figures', title: 'Tria la teva figura', text: 'Seràs una figura del pessebre. Ningú no sabrà quina ets: aquest és el secret.' },
   { pic: 'gift', title: 'Tria a cegues a qui regales', text: 'Després agafaràs una altra figura. La persona que s’hi amaga és a qui faràs el regal… però no saps qui és!' },
-  { pic: 'pistes', title: 'Descobreix-ho amb pistes', text: 'Cada ronda les figures es vesteixen, parlen per la meva ràdio i compleixen ordres secretes. Observa i endevina.' },
-  { pic: 'tron', title: 'I compte amb el meu tron', text: 'Qui respon primer cada ronda seu al meu tron i pot fer una putada a qui vulgui. Mua-ha-ha.' },
+  { pic: 'pistes', title: 'Descobreix-ho amb pistes', text: 'Aniré fent preguntes: les figures es vesteixen, parlen per la meva ràdio i compleixen ordres secretes. Observa i endevina.' },
+  { pic: 'tron', title: 'I compte amb el meu tron', text: 'Qui respon primer cada pregunta seu al meu tron i pot fer una putada a qui vulgui. Mua-ha-ha.' },
 ];
 
-// Rondes: tipus de pista + què es desbloqueja
-export const ROUNDS = [
-  null,
-  { kind: 'vesteix', title: 'Vesteix la figura', story: 'Les figures arriben al pessebre despullades. Vestim-les!', unlock: ['tron'] },
-  { kind: 'radio', title: 'Ràdio Caganer', story: 'Obro la meva ràdio pirata. Parleu sense por: us canviaré la veu.', unlock: [] },
-  { kind: 'vesteix', title: 'Vesteix la figura (versió canalla)', story: 'Ara les preguntes piquen una mica més.', unlock: ['pregunta'] },
-  { kind: 'radio', title: 'Ràdio Caganer, segona emissió', story: 'Tornem a l’aire. I ara podeu fer aliances.', unlock: ['aliats'] },
-  { kind: 'vesteix', title: 'Els últims detalls', story: 'Les figures ja gairebé estan acabades. I toca la carta de desitjos.', unlock: ['carta'] },
-  { kind: 'radio', title: 'L’última emissió', story: 'Últim missatge per la ràdio. Després, aposta!', unlock: ['aposta'] },
+// Coses que l'organitzador engega quan vol (al principi totes apagades)
+export const FEATURES = {
+  pregunta: { e: '❓', title: 'Preguntes personals', text: 'Demanar al Caganer fer una pregunta de sí o no a la figura que vas triar.' },
+  aliats: { e: '🤝', title: 'Aliats', text: 'Fes equip amb una altra figura per compartir sospites.' },
+  carta: { e: '💌', title: 'Carta de desitjos', text: 'La veurà qui et regala quan sàpiga que ets tu.' },
+  aposta: { e: '🎯', title: 'L’aposta', text: 'Digues qui creus que s’amaga darrere la teva figura triada.' },
+};
+
+// Preguntes d'exemple, en l'ordre que l'organitzador les anirà llançant (les pot canviar).
+// kind: opcions (surt dibuixat a la figura) | veu (àudio distorsionat) | text. pose: 'terra' → figura estirada.
+export const DEFAULT_QS = [
+  { kind: 'opcions', q: 'A quina hora acabes una festa?', opts: [
+    { t: 'Abans de les 12', e: '🛏️' }, { t: 'A les 3', e: '🕒' }, { t: 'Quan surt el sol', e: '🌅' }, { t: 'Pels terres', e: '🫠', pose: 'terra' }] },
+  { kind: 'opcions', q: 'Qui ets al grup de WhatsApp?', opts: [
+    { t: 'El dels àudios de 5 minuts', e: '🎙️' }, { t: 'El que no llegeix mai', e: '🙈' }, { t: 'El dels mems', e: '🤡' }, { t: 'El que només diu «ok»', e: '👌' }] },
+  { kind: 'veu', q: 'Explica la teva millor anècdota de festa en 15 segons.', opts: [] },
+  { kind: 'opcions', q: 'De què series capaç per un pernil?', opts: [
+    { t: 'De vendre la sogra', e: '👵' }, { t: 'De fer el ridícul en públic', e: '💃' }, { t: 'De tatuar-me’l', e: '🍖' }, { t: 'De res, sóc vegà', e: '🥦' }] },
+  { kind: 'opcions', q: 'El teu superpoder de festa', opts: [
+    { t: 'Ballar fins que tanquen', e: '🕺' }, { t: 'Desaparèixer sense dir adeu', e: '🥷' }, { t: 'Fer amics al lavabo', e: '🚽' }, { t: 'Acabar posant música', e: '🎧' }] },
+  { kind: 'veu', q: 'Imita algú del grup (sense dir qui és!).', opts: [] },
+  { kind: 'opcions', q: 'Què portes sempre a la butxaca?', opts: [
+    { t: 'Clínex', e: '🤧' }, { t: 'Xiclets', e: '🍬' }, { t: 'Tiquets vells', e: '🧾' }, { t: 'Res, ho perdo tot', e: '🕳️' }] },
+  { kind: 'opcions', q: 'Si trobessis 1.000 € al carrer…', opts: [
+    { t: 'Me’n vaig de viatge', e: '🧳' }, { t: 'Festa per a tothom', e: '🍾' }, { t: 'A la guardiola', e: '🐷' }, { t: 'Els tornaria', e: '😇' }] },
+  { kind: 'veu', q: 'Digues una frase que només diries tu.', opts: [] },
 ];
-export const UNLOCK_INFO = {
-  tron: { r: 1, title: 'El Tron del Caganer', text: 'Qui respon primer pot fer una putada.' },
-  pregunta: { r: 3, title: 'Pregunta-li tu', text: 'Una pregunta de sí o no a la figura que vas triar.' },
-  aliats: { r: 4, title: 'Aliats', text: 'Fes equip amb una altra figura per compartir sospites.' },
-  carta: { r: 5, title: 'Carta de desitjos', text: 'La veurà qui et regala quan sàpiga que ets tu.' },
-  aposta: { r: 6, title: 'L’aposta', text: 'Digues qui creus que s’amaga darrere la teva figura triada.' },
-};
 
-// Preguntes de «Vesteix la figura»: cada opció és un accessori que es veu a la figura.
-// pose: 'terra' → la figura surt estirada a terra.
-export const VESTEIX = {
-  1: [
-    { q: 'A quina hora acabes una festa?', opts: [
-      { t: 'Abans de les 12', e: '🛏️' }, { t: 'A les 3', e: '🕒' }, { t: 'Quan surt el sol', e: '🌅' }, { t: 'Pels terres', e: '🫠', pose: 'terra' }] },
-    { q: 'Qui ets al grup de WhatsApp?', opts: [
-      { t: 'El dels àudios de 5 minuts', e: '🎙️' }, { t: 'El que no llegeix mai', e: '🙈' }, { t: 'El dels mems', e: '🤡' }, { t: 'El que només diu «ok»', e: '👌' }] },
-  ],
-  3: [
-    { q: 'De què series capaç per un pernil?', opts: [
-      { t: 'De vendre la sogra', e: '👵' }, { t: 'De fer el ridícul en públic', e: '💃' }, { t: 'De tatuar-me’l', e: '🍖' }, { t: 'De res, sóc vegà', e: '🥦' }] },
-    { q: 'El teu superpoder de festa', opts: [
-      { t: 'Ballar fins que tanquen', e: '🕺' }, { t: 'Desaparèixer sense dir adeu', e: '🥷' }, { t: 'Fer amics al lavabo', e: '🚽' }, { t: 'Acabar posant música', e: '🎧' }] },
-  ],
-  5: [
-    { q: 'Què portes sempre a la butxaca?', opts: [
-      { t: 'Clínex', e: '🤧' }, { t: 'Xiclets', e: '🍬' }, { t: 'Tiquets vells', e: '🧾' }, { t: 'Res, ho perdo tot', e: '🕳️' }] },
-    { q: 'Si trobessis 1.000 € al carrer…', opts: [
-      { t: 'Me’n vaig de viatge', e: '🧳' }, { t: 'Festa per a tothom', e: '🍾' }, { t: 'A la guardiola', e: '🐷' }, { t: 'Els tornaria', e: '😇' }] },
-  ],
-};
+// La història del Caganer: capítols d'exemple que l'organitzador explica quan vol (els pot canviar)
+export const HISTORIA = [
+  'Cada Nadal m’amaguen darrere la cova, com si em fes vergonya. Doncs aquest any s’ha acabat: el pessebre el munto jo… i les figures sou vosaltres. Mua-ha-ha.',
+  'Ahir a la nit vaig sentir xiuxiuejar el bou i la mula. Diuen que alguna figura d’aquest pessebre no és qui sembla. Jo ja ho sé tot. Vosaltres, encara no.',
+  'He trobat un mitjó desaparellat al costat del riu de paper de plata. Qui va descalç pel pessebre? Les pistes són per tot arreu: només cal mirar bé.',
+  'Els Reis m’han escrit: el camell s’ha perdut i en Melcior està de molt mal humor. Si veieu un camell, no em digueu res: ja en tinc prou amb les vostres figures.',
+  'Notícia d’última hora: algú ha intentat moure’m del meu racó. Ho pagarà car. El meu tron té memòria.',
+  'Queden pocs dies. Les figures ja gairebé estan vestides i jo ja sé qui s’amaga darrere de cadascuna. Afineu l’olfacte… i no precisament pel meu cantó.',
+  'Demà s’acaba el misteri. Prepareu els regals, que el pessebre està a punt de girar-se.',
+];
 
-// Preguntes de la ràdio: es respon amb un àudio (veu distorsionada).
-export const RADIO = {
-  2: 'Explica la teva millor anècdota de festa en 15 segons.',
-  4: 'Imita algú del grup (sense dir qui és!).',
-  6: 'Digues una frase que només diries tu.',
-};
-
-// Preguntes per defecte (l'organitzador les pot canviar). kind: opcions | veu | text
-export const DEFAULT_QS = [1, 2, 3, 4, 5, 6].flatMap(r => r % 2 ? VESTEIX[r].map(x => ({ round: r, kind: 'opcions', q: x.q, opts: x.opts })) : [{ round: r, kind: 'veu', q: RADIO[r], opts: [] }]);
+// Quan algú demana fer una pregunta personal i l'organitzador diu que no, el Caganer contesta així
+export const CAGANER_NO = [
+  'Ara no, que estic ocupat fent les meves coses.',
+  'He mirat el teu historial i… no.',
+  'Primer porta’m uns torrons. Després en parlem.',
+  'La ràdio pirata està saturada. Torna-ho a provar més tard.',
+  'El tió diu que aquest any no t’has portat prou bé.',
+  'Massa curiositat fa mal de panxa. Espera’t una mica.',
+];
 
 // Ordres secretes per a la propera quedada
 export const ORDRES = [
@@ -103,7 +101,7 @@ export const ORDRES = [
 export const PUTADES = [
   { id: 'bloqueig', e: '🔒', title: 'Bloqueig', text: 'No podrà contestar ni mirar pistes fins que superi un repte de rescat.' },
   { id: 'rumor', e: '🗣️', title: 'Rumor fals', text: 'Escriu un rumor que sortirà al costat de la seva figura.' },
-  { id: 'esquirol', e: '🐿️', title: 'Veu d’esquirol', text: 'Els seus àudios sonaran amb veu d’esquirol durant aquesta ronda.' },
+  { id: 'esquirol', e: '🐿️', title: 'Veu d’esquirol', text: 'Els seus àudios sonaran amb veu d’esquirol durant 24 hores.' },
   { id: 'caca', e: '💩', title: 'Caca al cap', text: 'Perquè sí. Durant 24 hores.' },
 ];
 export const RESCATS = [

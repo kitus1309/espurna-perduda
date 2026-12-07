@@ -1,4 +1,4 @@
-const CACHE = 'pessebre-v4';
+const CACHE = 'pessebre-v17';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'story.js', 'audio.js', 'icon-192.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
@@ -13,9 +13,9 @@ self.addEventListener('fetch', e => {
 });
 
 self.addEventListener('push', e => {
-  let d = { title: 'L’Esperit de Nadal', body: 'Tens una carta nova.' };
+  let d = { title: 'El Caganer', body: 'Tens novetats al pessebre.' };
   try { d = { ...d, ...e.data.json() }; } catch {}
-  e.waitUntil(self.registration.showNotification(d.title, { body: d.body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'espurna-' + Date.now(), data: { url: './' } }));
+  e.waitUntil(self.registration.showNotification(d.title, { body: d.body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'pessebre-' + Date.now(), data: { url: './' } }));
 });
 
 self.addEventListener('notificationclick', e => {

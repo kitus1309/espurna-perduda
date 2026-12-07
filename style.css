@@ -122,6 +122,7 @@ img.av{width:34px;height:34px;object-fit:contain;vertical-align:middle}
 #tabs button{position:relative;background:none;border:0;color:var(--muted);font:700 12px Nunito;padding:8px 2px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;min-height:58px}
 #tabs .ti{font-size:20px;filter:grayscale(.6)}#tabs button[aria-current=page]{color:var(--gold)}#tabs button[aria-current=page] .ti{filter:none}
 #tabs .pip{position:absolute;top:6px;left:calc(50% + 10px);width:9px;height:9px;border-radius:50%;background:var(--red)}
+#tabs .badge{position:absolute;top:3px;left:calc(50% + 6px);min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:#25d366;color:#fff;font:800 12px/20px Nunito;text-align:center;box-shadow:0 0 0 2px #0b1328}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 74px);transform:translateX(-50%) translateY(20px);background:var(--paper);color:var(--ink);font-weight:800;padding:12px 18px;border-radius:14px;box-shadow:0 10px 30px #0008;opacity:0;transition:.3s;pointer-events:none;max-width:90vw;text-align:center;z-index:30}
 #toast.on{opacity:1;transform:translateX(-50%)}
 html,.sheet,.chat{scrollbar-width:none}html::-webkit-scrollbar,.sheet::-webkit-scrollbar,.chat::-webkit-scrollbar{display:none}
@@ -129,3 +130,20 @@ html,.sheet,.chat{scrollbar-width:none}html::-webkit-scrollbar,.sheet::-webkit-s
 .qrow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0}
 .qform{background:#ffffff10;border-radius:14px;padding:10px 12px;margin:8px 0}textarea{width:100%;font:15px Nunito;padding:10px 12px;border-radius:14px;border:1px solid #ffffff33;background:#0b132899;color:#f5f7ff}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+h3.sub{margin:18px 0 2px;color:var(--gold)}
+.qrow{border-top:1px solid var(--line);flex-wrap:wrap}.qrow.done{opacity:.75}.qbtns{display:flex;flex-wrap:wrap;gap:6px}
+.toggles{list-style:none;padding:0;margin:8px 0 0}.toggles li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}.toggles li:last-child{border:0}
+.switch{flex:none;width:54px;height:32px;border-radius:99px;border:0;background:#ffffff2a;position:relative;cursor:pointer;transition:background .2s}
+.switch span{position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.switch.on{background:#25d366}.switch.on span{transform:translateX(22px)}
+.req{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}.req p{margin:0 0 6px}.req select,.req input{margin-top:6px}
+
+/* tipus de missatge del Caganer: color + etiqueta */
+.kt{display:inline-block;font:800 11px/1 Nunito;letter-spacing:.02em;text-transform:uppercase;color:#fff;background:var(--k,#8a94b8);border-radius:99px;padding:4px 9px;margin-bottom:6px}
+.post.k{border-left:4px solid var(--k);padding-left:12px;margin-left:-4px}.post .kt{display:table;margin-bottom:4px;font-size:10px;padding:3px 8px}
+.bub.k{border-top:6px solid var(--k)}.bub .kt{display:table}
+.card.k{border-top:4px solid var(--k)}
+.credits{margin:0 0 8px;padding:8px 12px;border-radius:12px;background:#ffffff12;font-weight:700}.credits.on{background:#00a89633}
+#tabs .badge.q{background:#00a896}
+.bell{background:#ffffff14;border:0;border-radius:99px;width:36px;height:36px;font-size:18px;cursor:pointer;display:grid;place-items:center}
+.toggles .kt{margin-bottom:4px}
