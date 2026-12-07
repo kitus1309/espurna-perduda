@@ -187,7 +187,6 @@ function welcome() {
     <label for="j-name">El teu nom</label><input id="j-name" name="name" maxlength="40" required>
     <div class="row" style="margin-top:14px"><button class="btn">Entra</button><button type="button" class="btn ghost" data-view="start">Enrere</button></div></form>` : ''}
   ${mode === 'create' ? `<form class="card" data-form="create"><h2>Crea el pessebre</h2>
-    <label for="c-name">Nom del grup</label><input id="c-name" name="gname" maxlength="60" required>
     <label for="c-you">El teu nom</label><input id="c-you" name="you" maxlength="40" required>
     <p class="hint">Faràs de mestre de cerimònies, però també jugues: no sabràs qui és qui.</p>
     <div class="row"><button class="btn">Crea</button></div></form>` : ''}`;
@@ -524,7 +523,7 @@ document.addEventListener('submit', async e => {
   try {
     switch (f.dataset.form) {
       case 'join': { const r = await api('pes_join', { p_code: v.code, p_name: v.name }); token = r.token; LS.set('token', token); LS.del('invite'); FLAGS.forEach(k => LS.del(k)); view = 'tutorial'; step = 0; await load(true); break; }
-      case 'create': { const r = await api('pes_create', { p_name: v.gname, p_admin_name: v.you, p_date: null }); token = r.token; admin = r.admin_token; LS.set('token', token); LS.set('admin', admin); LS.del('invite'); if (NOU) history.replaceState(null, '', location.pathname); FLAGS.forEach(k => LS.del(k)); view = 'tutorial'; step = 0; await load(true); break; }
+      case 'create': { const r = await api('pes_create', { p_name: 'El Pessebre dels Secrets', p_admin_name: v.you, p_date: null }); token = r.token; admin = r.admin_token; LS.set('token', token); LS.set('admin', admin); LS.del('invite'); if (NOU) history.replaceState(null, '', location.pathname); FLAGS.forEach(k => LS.del(k)); view = 'tutorial'; step = 0; await load(true); break; }
       case 'wish': { const w = { size: v.size || '', shoe: (v.shoe || '').trim(), color: v.color || '', likes: fd.getAll('likes'), want: (v.want || '').trim(), no: (v.no || '').trim() }; wishEdit = false; await act('pes_wish', { p_token: token, p_wish: JSON.stringify(w) }, 'Carta desada!'); break; }
       case 'ask': await act('pes_ask', { p_token: token, p_q: v.q }, 'Pregunta enviada.'); break;
       case 'say': await act('pes_ally_say', { p_token: token, p_id: +f.dataset.id, p_body: v.body }); break;
