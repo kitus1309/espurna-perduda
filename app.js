@@ -64,14 +64,14 @@ async function api(fn, args) {
 }
 function flush() { if (SIM) return; fetch(`${SB}/functions/v1/pes-push`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ token: admin || token }) }).catch(() => {}); }
 async function load(force) {
-  if (!token) return render();
+  if (!token) { if (force || !$('#app').innerHTML.trim()) render(); return; } // sense sessió no cal refrescar (esborraria el que escrius)
   try {
     const s = await api('pes_state', { p_token: token });
     let a = null;
     if (admin) { try { a = await api('pes_admin_state', { p_admin: admin }); } catch { a = null; } }
     // també es redibuixa si només canvia el que veu l'organitzador (p. ex. algú demana una pregunta)
     const changed = JSON.stringify([s, a]) !== JSON.stringify([S, A]); S = s; A = a;
-    const typing = ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName) && document.activeElement.value;
+    const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || [...document.querySelectorAll('#app textarea, #app input:not([type=hidden])')].some(x => x.value && x.value !== x.defaultValue);
     if (force || (changed && !typing && !recording())) render();
   } catch (e) {
     if (e.code === 'NO_PLAYER') { LS.del('token'); LS.del('admin'); token = admin = null; S = null; render(); }
@@ -157,6 +157,8 @@ function render() {
   else if (S.game.status === 'picking') { view = null; app.innerHTML = S.me.targetFigure ? pickWait() : pickTarget(); }
   else if (S.confirm && !LS.get('confSeen')) { view = 'confirm'; app.innerHTML = confirmScreen(); }
   else { view = null; app.innerHTML = ({ pessebre, investiga, jo, aliats, admin: adminTab }[tab] || pessebre)(); }
+  if (token && S && isIOS && !standalone && !SIM && !view) app.insertAdjacentHTML('afterbegin', `<div class="card k" style="--k:#3a86ff"><h3>📲 Passa a l’app</h3><p class="small">A l’iPhone només et poden arribar avisos des de l’app instal·lada.</p>
+    <ol class="small steps"><li><button class="btn sm" data-act="copylink">Copia el meu enllaç</button></li><li>Toca <b>Compartir</b> → <b>Afegeix a la pantalla d’inici</b>.</li><li>Obre l’app, toca <b>«Ja hi jugo»</b> i enganxa l’enllaç.</li></ol></div>`);
   renderTabs(); renderSheet();
 }
 
@@ -177,6 +179,9 @@ function welcome() {
     ${code ? `<input type="hidden" name="code" value="${esc(code)}">` : `<label for="j-code">Codi</label><input id="j-code" name="code" maxlength="5" autocapitalize="characters" autocomplete="off" required placeholder="T’ho ha enviat l’organitzador">`}
     <label for="j-name">Com et dius?</label><input id="j-name" name="name" maxlength="40" required autocomplete="given-name">
     <button class="btn wide" style="margin-top:14px">Entra</button>${code ? `<button type="button" class="link small" data-act="other-code">Tinc un altre codi</button>` : ''}</form>
+  <details class="card"><summary>Ja hi jugo (des del navegador o un altre mòbil)</summary>
+    <p class="small">Al navegador on ja jugues, toca <b>«Copia el meu enllaç»</b>. Després enganxa’l aquí:</p>
+    <form data-form="relink"><textarea name="link" rows="3" required aria-label="El teu enllaç personal" placeholder="https://…?t=…"></textarea><button class="btn wide" style="margin-top:8px">Entra amb el meu enllaç</button></form></details>
   <div class="stack"><button class="btn ghost wide" data-act="tut-open">Com es juga?</button></div>`;
   return `<section class="hero">${img('caganer-riu', 'big')}<h1>El Pessebre dels Secrets</h1><p class="lead">L'amic invisible del Caganer: descobreix qui s'amaga darrere de cada figura.</p></section>
   ${mode === 'start' ? `<div class="stack"><button class="btn wide" data-act="tut-open">Com es juga?</button>
@@ -497,7 +502,7 @@ function setupCard() {
   return `<details class="card"><summary>Configuració</summary><button class="btn sm" data-act="avisos-open">🔔 Avisos</button>
     ${installEvt ? '<button class="btn sm ghost" data-act="install">Instal·la l’app</button>' : ''}
     <p class="small muted" style="margin-top:12px">El teu enllaç personal (si canvies de mòbil). No el comparteixis.</p><div class="linkbox">${esc(myLink())}</div>
-    <button class="btn sm ghost" data-act="copylink">Copia l'enllaç</button><hr><button class="btn sm red" data-act="logout">${armed === 'logout' ? 'Segur?' : 'Surt d’aquest mòbil'}</button></details>`;
+    <button class="btn sm ghost" data-act="copylink">Copia el meu enllaç</button><hr><button class="btn sm red" data-act="logout">${armed === 'logout' ? 'Segur?' : 'Surt d’aquest mòbil'}</button></details>`;
 }
 
 // Fitxa d'una figura (finestra)
@@ -522,6 +527,12 @@ document.addEventListener('submit', async e => {
   const fd = new FormData(f), v = Object.fromEntries(fd);
   try {
     switch (f.dataset.form) {
+      case 'relink': {
+        const t = (v.link || '').match(/[?&]t=([0-9a-f-]{36})/i), m = (v.link || '').match(/[?&]m=([0-9a-f-]{36})/i);
+        if (!t) { toast('Aquest no és el teu enllaç personal. Copia’l amb «Copia el meu enllaç».'); break; }
+        token = t[1]; admin = m ? m[1] : null; LS.set('token', token); LS.set('admin', admin); LS.del('invite'); LS.set('onboarded', true);
+        await load(true); if (S) toast('Ja hi ets!'); break;
+      }
       case 'join': { const r = await api('pes_join', { p_code: v.code, p_name: v.name }); token = r.token; LS.set('token', token); LS.del('invite'); FLAGS.forEach(k => LS.del(k)); view = 'tutorial'; step = 0; await load(true); break; }
       case 'create': { const r = await api('pes_create', { p_name: 'El Pessebre dels Secrets', p_admin_name: v.you, p_date: null }); token = r.token; admin = r.admin_token; LS.set('token', token); LS.set('admin', admin); LS.del('invite'); if (NOU) history.replaceState(null, '', location.pathname); FLAGS.forEach(k => LS.del(k)); view = 'tutorial'; step = 0; await load(true); break; }
       case 'wish': { const w = { size: v.size || '', shoe: (v.shoe || '').trim(), color: v.color || '', likes: fd.getAll('likes'), want: (v.want || '').trim(), no: (v.no || '').trim() }; wishEdit = false; await act('pes_wish', { p_token: token, p_wish: JSON.stringify(w) }, 'Carta desada!'); break; }
@@ -617,7 +628,7 @@ document.addEventListener('click', async e => {
     case 'push-test': act('pes_push_test', { p_token: token }, 'Avís enviat! Hauria d’arribar en uns segons.'); break;
     case 'push-off': if (arm('push-off')) { try { const reg = await navigator.serviceWorker.getRegistration(); const sub = await reg?.pushManager.getSubscription(); if (sub) { await api('pes_push_remove', { p_token: token, p_endpoint: sub.endpoint }); await sub.unsubscribe(); } toast('Avisos desactivats en aquest mòbil.'); } catch { toast('No s’han pogut desactivar.'); } await checkPush(); await load(true); } break;
     case 'install': installEvt?.prompt(); installEvt = null; break;
-    case 'copylink': copy(myLink(), 'Enllaç copiat.'); break;
+    case 'copylink': copy(myLink(), 'Enllaç copiat. No el passis a ningú!'); break;
     case 'other-code': LS.del('invite'); render(); break;
     case 'copycode': copy(`💩 El Caganer t’espera al Pessebre dels Secrets!
 Obre l’enllaç i posa el teu nom: ${location.origin}${location.pathname}?c=${S.game.code}
