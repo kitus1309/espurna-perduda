@@ -1,136 +1,210 @@
-// Simulació local: tu (Anna) + 5 amics robot. No toca la base de dades.
-const W = (size, shoe, color, likes, want, no) => JSON.stringify({ size, shoe, color, likes, want, no });
-const BOTS = [
-  { name: 'Biel', traits: ['ulleres', 'música', 'musica', 'guitarra', 'platja', 'mar', 'groc', 'noi', 'gat', 'home'],
-    ans: [['Salat', 'Groc'], ['Platja', 'Sortir amb amics'], ['Gat', 'Entre les 9 i les 11'], ['Una de Manel', 'Teletransportar-me'], ['Muntava concerts amb olles a la cuina', 'Una mica tard'], ['«Quin crack»', 'Treure la guitarra a totes les festes']],
-    wish: W('L', '43', 'Groc', ['Música', 'Cinema i sèries'], 'Púes de guitarra o un vinil', 'Colònies') },
-  { name: 'Carla', traits: ['muntanya', 'esport', 'verd', 'tard', 'noia', 'dona', 'gos', 'excursió'],
-    ans: [['Dolç', 'Verd'], ['Muntanya', 'Fer esport'], ['Gos', 'Abans de les 9'], ['Una de Txarango', 'Volar'], ['Em vaig enfilar a un arbre i no en volia baixar', 'Molt tard, sempre'], ['«Ja arribo»', 'Proposar excursions a les 7 del matí']],
-    wish: W('S', '38', 'Verd', ['Muntanya', 'Esport', 'Xocolata'], 'Una frontal per caminar de nit', 'Res de cosmètica') },
-  { name: 'Dani', traits: ['cuina', 'cuinar', 'menjar', 'vermell', 'noi', 'home', 'platja', 'matiner'],
-    ans: [['Salat', 'Vermell'], ['Platja', 'Dinar familiar'], ['Tots dos', 'Abans de les 9'], ['Una de Rosalía', 'Llegir ments'], ['Feia pocions amb el que trobava a la nevera', 'Puntual'], ['«Brutal»', 'Portar tàpers a totes les festes']],
-    wish: W('XL', '44', 'Vermell', ['Cuina', 'Viatges'], 'Espècies rares o un bon ganivet', 'Mitjons') },
-  { name: 'Elna', traits: ['llibre', 'llegir', 'blau', 'noia', 'dona', 'gat', 'dormir', 'sèries', 'ulleres'],
-    ans: [['Dolç', 'Blau'], ['Sofà', 'Sèries i manta'], ['Gat', 'Després de les 11'], ['Una d’Oques Grasses', 'Ser invisible'], ['Llegia amb una llanterna sota el llençol', 'Sempre arribo abans'], ['«Espera, que ho apunto»', 'Regalar un llibre per a cada estat d’ànim']],
-    wish: W('M', '39', 'Blau', ['Llibres', 'Plantes', 'Manualitats'], 'Una llibreta bonica', 'Res de roba') },
-  { name: 'Fèlix', traits: ['jocs', 'videojocs', 'negre', 'cinema', 'noi', 'home', 'dutxa', 'tard'],
-    ans: [['Tots dos', 'Negre'], ['Sofà', 'Viatjar'], ['Cap dels dos', 'A la tarda'], ['La de Mortadelo', 'No haver de dormir mai'], ['Muntava mons amb peces de construcció', 'Una mica tard'], ['«Literalment»', 'Citar pel·lícules en converses serioses']],
-    wish: W('L', '42', 'Negre', ['Videojocs', 'Jocs de taula', 'Cinema i sèries'], 'Un joc de taula de cooperació', 'Llibres') },
-];
-const GUARDS = ['Neula Daurada', 'Fanal Blau', 'Caganer Discret', 'Bufanda Infinita', 'Castanya Calenta', 'Lluna de Sucre'];
-const ALLY_SAYS = [
-  'Hola! La meva persona misteriosa diu que és de platja. I la teva?',
-  'Si vols, ens passem les pistes. A mi m’ha sortit «Gat» i «Groc».',
-  'Crec que la meva persona és matinera. Saps de algú que s’aixequi aviat?',
-  'No et refiïs de tothom… però de mi sí. Potser.',
-];
-const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now());
-const pick = a => a[Math.floor(Math.random() * a.length)];
+// Simulador local del Pessebre dels Secrets: mateixes regles que el servidor.
+// Jugadors 0 (Anna, organitzadora) i 1 (Biel) els controla la persona; 2-5 són robots.
+import { FIGURES, fig, ORDRES, RESCATS, VESTEIX, RADIO } from './story.js';
 
-export function createSim(onChange) {
-  let g, P, answers, questions, alliances, msgs, nid;
-  const later = (ms, fn) => setTimeout(() => { fn(); onChange(); }, ms);
+const BOTS = {
+  Carla: { fig: 'castanyera', v: { 1: ['Quan surt el sol', 'El dels mems'], 3: ['De fer el ridícul en públic', 'Ballar fins que tanquen'], 5: ['Xiclets', 'Festa per a tothom'] },
+    radio: { 2: 'Una vegada vaig acabar ballant damunt d’una taula a Sitges', 4: 'Ai, nenes, que jo no he dit res, eh!', 6: 'Qui s’apunta a una altra?' } },
+  Dani: { fig: 'forner', v: { 1: ['Abans de les 12', 'El que només diu «ok»'], 3: ['De res, sóc vegà', 'Acabar posant música'], 5: ['Clínex', 'A la guardiola'] },
+    radio: { 2: 'La millor festa és la que acaba d’hora', 4: 'Bon dia, bon dia, que ja hi som!', 6: 'Jo ja ho deia' } },
+  Elna: { fig: 'pastora', v: { 1: ['A les 3', 'El dels àudios de 5 minuts'], 3: ['De tatuar-me’l', 'Fer amics al lavabo'], 5: ['Tiquets vells', 'Me’n vaig de viatge'] },
+    radio: { 2: 'Vaig perdre el mòbil i el vaig trobar a la nevera', 4: 'Literalment, literalment', 6: 'Us envio un àudio, eh' } },
+  Fèlix: { fig: 'dimoni', v: { 1: ['Pels terres', 'El que no llegeix mai'], 3: ['De vendre la sogra', 'Desaparèixer sense dir adeu'], 5: ['Res, ho perdo tot', 'Els tornaria'] },
+    radio: { 2: 'No me’n recordo de res i és millor així', 4: 'Ostres, quina cagada', 6: 'Ja vindré, ja vindré' } },
+};
+const HUMANS = [{ name: 'Anna', fig: 'pastor' }, { name: 'Biel', fig: 'bugadera' }];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const id = () => Math.random().toString(36).slice(2, 10);
+
+export function createSim() {
+  let g, P, answers, thrones, attacks, votes, orders, questions, alliances, msgs, feed, seq;
+  const subs = new Set();
+  const changed = () => subs.forEach(f => { try { f(); } catch {} });
+  const later = (ms, fn) => setTimeout(() => { fn(); changed(); }, ms);
+  const fail = c => { const e = new Error(c); e.sim = c; throw e; };
+  const byTok = t => P.find(p => p.token === t) || fail('NO_PLAYER');
+  const byId = i => P.find(p => p.id === i);
+  const byFig = f => P.find(p => p.figure === f);
+  const blocked = p => attacks.some(a => a.target === p.id && a.kind === 'bloqueig' && a.status === 'active');
+  const poop = p => p.poop_until && p.poop_until > Date.now();
+  const say = (text, attack = null) => feed.push({ id: ++seq, text, attack, at: new Date().toISOString() });
+  const figl = f => { const n = fig(f).name; return n[0].toLowerCase() + n.slice(1); };
+
   function reset() {
-    nid = 1;
-    const names = [...GUARDS].sort(() => Math.random() - 0.5);
-    g = { name: 'La colla (simulació)', code: 'DEMO1', status: 'lobby', chapter: 0, magic: 0, date: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10) };
-    P = [{ id: uid(), alias: uid(), name: 'Anna', guardian: names[0], hue: 340, wish: '', bot: null, giftee: null, guess: null },
-      ...BOTS.map((b, i) => ({ id: uid(), alias: uid(), name: b.name, guardian: names[i + 1], hue: (i * 67 + 30) % 360, wish: b.wish, bot: b, giftee: null, guess: null }))];
-    answers = []; questions = []; alliances = []; msgs = [];
+    seq = 0; answers = []; thrones = []; attacks = []; votes = []; orders = []; questions = []; alliances = []; msgs = []; feed = [];
+    g = { name: 'La colla (simulació)', code: 'DEMO1', status: 'lobby', round: 0, date: new Date(Date.now() + 25 * 864e5).toISOString().slice(0, 10) };
+    P = [...HUMANS.map((h, i) => ({ id: 'h' + i, token: 'h' + i, name: h.name, figure: null, prefer: h.fig, bot: null })),
+      ...Object.entries(BOTS).map(([n, b]) => ({ id: 'b' + n, token: 'b' + n, name: n, figure: b.fig, bot: b }))];
+    P.forEach(p => Object.assign(p, { target: null, wish: p.bot ? JSON.stringify({ size: 'M', likes: ['Xocolata', 'Cinema i sèries'], want: 'Una sorpresa', no: 'Colònies' }) : '', guess: null, poop_until: 0 }));
   }
   reset();
-  const me = () => P[0];
-  const byId = id => P.find(p => p.id === id);
-  const santaOf = p => P.find(x => x.giftee === p.id);
-  const fail = code => { const e = new Error(code); e.sim = code; throw e; };
 
-  function botsPlayRound() {
-    const r = g.chapter;
+  // una tria és vàlida si no deixa l'última persona amb només la seva figura
+  function safePick(me, t) {
+    const left = P.filter(p => !p.target && p.id !== me.id);
+    if (left.length !== 1) return true;
+    const free = P.filter(p => p.id !== t.id && !P.some(x => x.target === p.id));
+    return !(free.length === 1 && free[0].id === left[0].id);
+  }
+  function freeFor(p) { return P.filter(x => x.id !== p.id && x.figure && !P.some(y => y.target === x.id) && safePick(p, x)); }
+  // ---- robots ----
+  function botsPick() {
+    P.filter(p => p.bot).forEach((b, i) => later(1500 + i * 900, () => { if (!b.target) { const t = pick(freeFor(b)); if (t) b.target = t.id; } }));
+  }
+  function botsRound() {
+    const r = g.round;
     P.filter(p => p.bot).forEach((b, i) => {
-      [0, 1].forEach(q => later(1200 + i * 900 + q * 500, () => { answers.push({ id: nid++, player: b.id, round: r, qidx: q, answer: b.bot.ans[r - 1][q] }); g.magic += 3; }));
+      const need = r % 2 ? 2 : 1;
+      for (let q = 0; q < need; q++) later(2500 + i * 1700 + q * 600, () => {
+        if (blocked(b) || answers.some(a => a.player === b.id && a.round === r && a.qidx === q)) return;
+        doAnswer(b, q, r % 2 ? b.bot.v[r][q] : 'tts:' + b.bot.radio[r]);
+        const th = thrones.find(t => t.round === r && t.player === b.id);
+        if (th && !th.used) later(2000, () => {
+          const victims = P.filter(x => x.id !== b.id);
+          const v = Math.random() < 0.6 ? P[Math.floor(Math.random() * 2)] : pick(victims);
+          doPutada(b, pick(['bloqueig', 'caca', 'rumor', 'esquirol']), v.figure, pick(['Diuen que plora amb els anuncis de torrons', 'Diuen que no es dutxa en vacances', 'Diuen que és fan secreta de Rosalía']));
+        });
+      });
+      if (r >= 2) later(9000 + i * 800, () => { const o = orders.find(o => o.player === b.id && o.round === r); if (o && o.done == null) { o.done = Math.random() > 0.2; if (!o.done) { b.poop_until = Date.now() + 864e5; say(`${fig(b.figure).name} no ha complert l’ordre secreta. Caca al cap!`); } } });
+      if (r >= 3) later(5000 + i * 1000, () => {
+        const t = byId(b.target); if (!t || questions.some(q => q.asker === b.id && q.round === r)) return;
+        questions.push({ id: ++seq, asker: b.id, round: r, q: pick(['Portes ulleres?', 'Ets de Ribes de tota la vida?', 'Tens germans?', 'Fas esport?', 'Has viscut fora?']), a: null });
+      });
+      if (r === 4 && i === 0) later(6000, () => { const a = P[0]; if (!alliances.some(x => x.a === b.id)) alliances.push({ id: ++seq, a: b.id, b: a.id, status: 'pending' }); });
+      if (r === 6) b.guess = Math.random() < 0.6 ? b.target : pick(P.filter(x => x.id !== b.id)).id;
     });
-    // qui et regala (robot) et fa una pregunta a partir de la ronda 3
-    const santa = santaOf(me());
-    if (santa?.bot && r >= 3) later(4500, () => {
-      if (!questions.some(q => q.asker === santa.id && q.round === r))
-        questions.push({ id: nid++, asker: santa.id, round: r, q: ['', '', '', 'Ets de Ribes de tota la vida?', 'Portes ulleres?', 'Treballes amb ordinador?'][r - 1] || 'Ets noia?', a: null });
+  }
+  // robots responen preguntes, voten i accepten aliances
+  setInterval(() => {
+    let ch = false;
+    questions.filter(q => !q.a && byId(byId(q.asker)?.target)?.bot).forEach(q => { q.a = pick(['Sí', 'No', 'Potser']); ch = true; });
+    attacks.filter(a => a.kind === 'bloqueig' && a.status === 'active' && a.photo).forEach(a => {
+      P.filter(p => p.bot && p.id !== a.target && !votes.some(v => v.attack === a.id && v.player === p.id)).slice(0, 1).forEach(p => { doVote(p, a.id, true); ch = true; });
     });
-    if (r === 4) later(5500, () => {
-      const b = P.find(p => p.bot && p.id !== me().giftee);
-      if (!alliances.some(a => a.a === b.id)) alliances.push({ id: nid++, a: b.id, b: me().id, status: 'pending' });
+    // robots bloquejats envien la foto del repte
+    attacks.filter(a => a.kind === 'bloqueig' && a.status === 'active' && !a.photo && byId(a.target).bot && Date.now() - (a.t0 ||= Date.now()) > 6000).forEach(a => {
+      a.photo = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="260"><rect width="400" height="260" fill="#f3efe6"/><circle cx="200" cy="110" r="60" fill="#e8c4a0"/><path d="M140 140 q60 90 120 0 q-10 60 -60 70 q-50 -10 -60 -70z" fill="#fff"/><text x="200" y="240" font-size="18" text-anchor="middle" font-family="sans-serif">Foto del repte (simulació)</text></svg>`)));
+      say(`${fig(byId(a.target).figure).name} ha enviat la foto del repte. Voteu si l’allibereu!`, a.id); ch = true;
     });
-    if (r === 6) P.filter(p => p.bot).forEach(b => { b.guess = Math.random() < 0.65 ? b.giftee : pick(P.filter(x => x.id !== b.id)).id; });
+    alliances.filter(a => a.status === 'pending' && byId(a.b).bot).forEach(a => { a.status = 'accepted'; msgs.push({ al: a.id, from: a.b, body: 'Fet! Jo sospito de la Castanyera, i tu?' }); ch = true; });
+    if (ch) changed();
+  }, 2500);
+
+  // ---- regles (idèntiques al servidor) ----
+  function doAnswer(me, q, text) {
+    const r = g.round, need = r % 2 ? 2 : 1;
+    answers.push({ player: me.id, round: r, qidx: q, answer: text });
+    const have = answers.filter(a => a.player === me.id && a.round === r).length;
+    const recent = thrones.filter(t => t.player === me.id && (t.round === r - 1 || t.round === r - 2)).length;
+    if (have >= need && !thrones.some(t => t.round === r) && recent < 2) {
+      thrones.push({ round: r, player: me.id, used: false });
+      say('Algú ja seu al Tron del Caganer d’aquesta ronda… Tremoleu.');
+      return true;
+    }
+    return false;
+  }
+  function doPutada(me, kind, figure, text) {
+    const th = thrones.find(t => t.round === g.round && t.player === me.id);
+    if (!th) fail('NO_TRON'); if (th.used) fail('JA_USAT');
+    const t = byFig(figure) || fail('NO_PERMIS');
+    if (kind === 'rumor' && !String(text || '').trim()) fail('BUIT');
+    const a = { id: ++seq, round: g.round, from: me.id, target: t.id, kind, text: kind === 'rumor' ? text.trim().slice(0, 140) : kind === 'bloqueig' ? pick(RESCATS) : null, photo: null, status: kind === 'bloqueig' ? 'active' : 'resolved' };
+    attacks.push(a); th.used = true;
+    if (kind === 'caca') t.poop_until = Date.now() + 864e5;
+    say(`El Caganer ha atacat ${figl(t.figure)}: ${{ bloqueig: 'bloquejat fins que superi un repte!', rumor: 'li ha escampat un rumor.', esquirol: 'veu d’esquirol aquesta ronda.', caca: 'caca al cap durant 24 hores.' }[kind]}`, a.id);
+  }
+  function doVote(me, aid, yes) {
+    const a = attacks.find(x => x.id === aid && x.status === 'active' && x.photo);
+    if (!a || a.target === me.id) fail('NO_PERMIS');
+    votes = votes.filter(v => !(v.attack === aid && v.player === me.id)); votes.push({ attack: aid, player: me.id, yes });
+    const n = P.length - 1, y = votes.filter(v => v.attack === aid && v.yes).length, no = votes.filter(v => v.attack === aid && !v.yes).length;
+    if (y * 2 > n) { a.status = 'resolved'; say(`${fig(byId(a.target).figure).name} ha estat alliberat per votació popular!`); }
+    else if (no * 2 >= n) { a.photo = null; votes = votes.filter(v => v.attack !== aid); say(`El grup ha rebutjat la foto de ${figl(byId(a.target).figure)}. A repetir!`); }
   }
 
-  function state() {
-    const m = me(), n = P.length, s = santaOf(m), known = g.status === 'confirmed' || g.status === 'revealed';
-    const other = a => byId(a.a === m.id ? a.b : a.a);
+  function state(me) {
+    const tgt = byId(me.target), santa = P.find(p => p.target === me.id), r = g.round;
     return {
-      me: { id: m.id, alias: m.alias, name: m.name, guardian: m.guardian, hue: m.hue, wish: m.wish, guess: m.guess },
-      game: { ...g, pct: Math.min(100, Math.round(g.magic * 100 / (n * 55))), players: n },
-      giftee: known ? { name: byId(m.giftee).name, wish: byId(m.giftee).wish, correct: m.guess === m.giftee } : null,
-      roster: P.slice(1).map(p => ({ id: p.id, name: p.name })),
-      guardians: P.slice(1).map(p => ({ alias: p.alias, guardian: p.guardian, hue: p.hue })).sort((a, b) => a.guardian.localeCompare(b.guardian)),
-      myAnswers: answers.filter(a => a.player === m.id).map(({ round, qidx, answer }) => ({ round, qidx, answer })),
-      clues: m.giftee ? answers.filter(a => a.player === m.giftee).map(({ id, round, qidx, answer }) => ({ id, round, qidx, answer })) : [],
-      myQuestions: questions.filter(q => q.asker === m.id).map(q => ({ id: q.id, chapter: q.round, q: q.q, a: q.a })),
-      toAnswer: s ? questions.filter(q => q.asker === s.id).map(q => ({ id: q.id, chapter: q.round, q: q.q, a: q.a })) : [],
-      alliances: alliances.filter(a => (a.a === m.id || a.b === m.id) && a.status !== 'declined').map(a => ({ id: a.id, status: a.status, mine: a.a === m.id, other: other(a).guardian, hue: other(a).hue,
-        msgs: msgs.filter(x => x.al === a.id).map(x => ({ me: x.from === m.id, body: x.body })) })),
+      me: { id: me.id, name: me.name, figure: me.figure, targetFigure: tgt?.figure || null, wish: me.wish, guess: me.guess, poop: poop(me), blocked: blocked(me),
+        block: (() => { const a = [...attacks].reverse().find(a => a.target === me.id && a.kind === 'bloqueig' && a.status === 'active'); return a ? { id: a.id, photo: !!a.photo, rescat: a.text } : null; })(),
+        throne: (() => { const t = thrones.find(t => t.round === r && t.player === me.id); return t ? { round: t.round, used: t.used } : null; })(),
+        order: (() => { const o = orders.find(o => o.player === me.id && o.round === r); return o ? { round: r, text: o.text, done: o.done ?? null } : null; })() },
+      game: { ...g, players: P.length, withFigure: P.filter(p => p.figure).length, picked: P.filter(p => p.target).length, throneTaken: thrones.some(t => t.round === r) },
+      figures: P.filter(p => p.figure).map(p => ({ figure: p.figure, mine: p.id === me.id, chosen: P.some(x => x.target === p.id), poop: poop(p), blocked: blocked(p),
+        rumor: [...attacks].reverse().find(a => a.target === p.id && a.kind === 'rumor')?.text || null,
+        squirrel: attacks.some(a => a.target === p.id && a.kind === 'esquirol' && a.round === r),
+        answers: answers.filter(a => a.player === p.id).map(a => ({ round: a.round, qidx: a.qidx, answer: a.round % 2 ? a.answer : 'AUDIO' })) })),
+      myAnswers: answers.filter(a => a.player === me.id).map(a => ({ round: a.round, qidx: a.qidx })),
+      investiga: tgt ? { order: (() => { const o = orders.find(o => o.player === tgt.id && o.round === r); return o ? { round: r, text: o.text, done: o.done ?? null } : null; })(),
+        questions: questions.filter(q => q.asker === me.id).map(({ id, round, q, a }) => ({ id, round, q, a })) } : null,
+      toReply: santa ? questions.filter(q => q.asker === santa.id).map(({ id, round, q, a }) => ({ id, round, q, a })) : [],
+      feed: [...feed].reverse().slice(0, 40).map(f => {
+        const a = attacks.find(x => x.id === f.attack);
+        const vote = a && a.kind === 'bloqueig' && a.status === 'active' && a.photo ? { attack: a.id, photo: a.photo, rescat: a.text, yes: votes.filter(v => v.attack === a.id && v.yes).length, no: votes.filter(v => v.attack === a.id && !v.yes).length,
+          mine: votes.find(v => v.attack === a.id && v.player === me.id)?.yes ?? null, isMe: a.target === me.id, figure: byId(a.target).figure } : null;
+        return { id: f.id, text: f.text, at: f.at, vote };
+      }),
+      alliances: alliances.filter(a => (a.a === me.id || a.b === me.id) && a.status !== 'declined').map(a => ({ id: a.id, status: a.status, mine: a.a === me.id, other: byId(a.a === me.id ? a.b : a.a).figure,
+        msgs: msgs.filter(m => m.al === a.id && a.status === 'accepted').map(m => ({ me: m.from === me.id, body: m.body })) })),
+      roster: P.filter(p => p.id !== me.id).map(p => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)),
       push: false,
-      reveal: g.status === 'revealed' ? P.map(p => ({ giver: p.name, guardian: p.guardian, hue: p.hue, receiver: byId(p.giftee).name, guessed: p.guess === p.giftee })).sort((a, b) => a.giver.localeCompare(b.giver)) : null,
+      confirm: ['confirmed', 'revealed'].includes(g.status) && tgt ? { name: tgt.name, wish: tgt.wish, correct: me.guess === tgt.id } : null,
+      reveal: g.status === 'revealed' ? P.map(p => { const s = P.find(x => x.target === p.id); return { figure: p.figure, name: p.name, santa: s?.name, guessed: s ? s.guess === p.id : null }; }) : null,
     };
   }
 
   const H = {
-    nadal_state: () => state(),
-    nadal_admin_state: () => ({ status: g.status, chapter: g.chapter, code: g.code, name: g.name,
-      players: P.map(p => ({ id: p.id, name: p.name, push: !!p.bot, clues: answers.filter(a => a.player === p.id).length, wish: !!p.wish, guessed: !!p.guess })) }),
-    nadal_set_wish: a => { me().wish = a.p_wish; },
-    nadal_answer_spirit: a => {
-      if (g.status !== 'drawn' || a.p_round > g.chapter) fail('ENCARA_NO');
-      if (answers.some(x => x.player === me().id && x.round === a.p_round && x.qidx === a.p_qidx)) fail('JA_RESPOST');
-      answers.push({ id: nid++, player: me().id, round: a.p_round, qidx: a.p_qidx, answer: a.p_answer }); g.magic += 3;
+    pes_state: a => state(byTok(a.p_token)),
+    pes_audio: a => { const p = byFig(a.p_figure); const x = answers.find(x => x.player === p?.id && x.round === a.p_round && x.qidx === 0); return x?.answer || null; },
+    pes_pick_own: a => { const me = byTok(a.p_token); if (g.status !== 'lobby') fail('JA_COMENCAT'); if (P.some(p => p.figure === a.p_figure && p.id !== me.id)) fail('FIGURA_AGAFADA'); me.figure = a.p_figure; },
+    pes_pick_target: a => { const me = byTok(a.p_token); if (g.status !== 'picking') fail('ENCARA_NO'); if (me.target) fail('JA_TRIADA'); const t = byFig(a.p_figure) || fail('NO_PERMIS'); if (t.id === me.id) fail('LA_TEVA'); if (P.some(p => p.target === t.id)) fail('FIGURA_AGAFADA'); if (!safePick(me, t)) fail('BLOQUEJA_ALTRE'); me.target = t.id; },
+    pes_answer: a => { const me = byTok(a.p_token); if (g.status !== 'playing') fail('ENCARA_NO'); if (blocked(me)) fail('BLOQUEJAT'); if (answers.some(x => x.player === me.id && x.round === g.round && x.qidx === a.p_qidx)) fail('JA_RESPOST'); return { throne: doAnswer(me, a.p_qidx, a.p_answer) }; },
+    pes_putada: a => doPutada(byTok(a.p_token), a.p_kind, a.p_figure, a.p_text),
+    pes_rescue: a => { const me = byTok(a.p_token); const at = [...attacks].reverse().find(x => x.target === me.id && x.kind === 'bloqueig' && x.status === 'active') || fail('NO_PERMIS'); at.photo = a.p_photo; votes = votes.filter(v => v.attack !== at.id); say(`${fig(me.figure).name} ha enviat la foto del repte. Voteu si l’allibereu!`, at.id); },
+    pes_vote: a => doVote(byTok(a.p_token), a.p_attack, a.p_yes),
+    pes_order_done: a => { const me = byTok(a.p_token); const o = orders.find(o => o.player === me.id && o.round === g.round) || fail('NO_PERMIS'); if (o.done != null) fail('JA_RESPOST'); o.done = a.p_done; if (!a.p_done) { me.poop_until = Date.now() + 864e5; say(`${fig(me.figure).name} no ha complert l’ordre secreta. Caca al cap!`); } },
+    pes_ask: a => { const me = byTok(a.p_token); if (g.round < 3) fail('ENCARA_NO'); if (blocked(me)) fail('BLOQUEJAT'); if (questions.some(q => q.asker === me.id && q.round === g.round)) fail('JA_PREGUNTAT'); const q = { id: ++seq, asker: me.id, round: g.round, q: a.p_q.trim(), a: null }; questions.push(q); },
+    pes_reply: a => { const me = byTok(a.p_token); const q = questions.find(x => x.id === a.p_qid); if (!q || byId(q.asker).target !== me.id) fail('NO_PERMIS'); if (q.a) fail('JA_RESPOST'); q.a = a.p_answer; },
+    pes_ally_propose: a => { const me = byTok(a.p_token); if (g.round < 4) fail('ENCARA_NO'); const o = byFig(a.p_figure) || fail('NO_PERMIS'); if (alliances.some(x => [x.a, x.b].includes(me.id) && [x.a, x.b].includes(o.id) && x.status !== 'declined')) fail('JA_EXISTEIX'); alliances.push({ id: ++seq, a: me.id, b: o.id, status: 'pending' }); },
+    pes_ally_respond: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.b === me.id && x.status === 'pending') || fail('NO_PERMIS'); al.status = a.p_accept ? 'accepted' : 'declined'; },
+    pes_ally_say: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.status === 'accepted') || fail('NO_PERMIS'); msgs.push({ al: al.id, from: me.id, body: a.p_body.trim() });
+      const other = byId(al.a === me.id ? al.b : al.a); if (other.bot) later(2500, () => msgs.push({ al: al.id, from: other.id, body: pick(['Interessant…', 'Jo diria que és en Dani.', 'Apuntat!', 'No et refiïs del Dimoni Bo.']) })); },
+    pes_wish: a => { byTok(a.p_token).wish = a.p_wish; },
+    pes_guess: a => { const me = byTok(a.p_token); if (g.round < 6) fail('ENCARA_NO'); me.guess = a.p_player; },
+    pes_save_push: () => {},
+    pes_admin_state: () => ({ status: g.status, round: g.round, code: g.code, date: g.date, players: P.map(p => ({ id: p.id, name: p.name, hasFigure: !!p.figure, picked: !!p.target, answered: answers.filter(a => a.player === p.id && a.round === g.round).length, push: !!p.bot })) }),
+    pes_admin_date: a => { g.date = a.p_date; },
+    pes_admin_remove: () => fail('NO_PERMIS'),
+    pes_admin_picking: () => { if (g.status !== 'lobby') fail('JA_COMENCAT'); if (P.some(p => !p.figure)) fail('FALTEN_FIGURES'); g.status = 'picking'; botsPick(); },
+    pes_admin_next: () => {
+      if (g.status === 'picking') { if (P.some(p => !p.target)) fail('FALTEN_TRIES'); g.status = 'playing'; g.round = 1; }
+      else if (g.status === 'playing') { if (g.round >= 6) fail('ULTIM'); g.round++; } else fail('ENCARA_NO');
+      if (g.round >= 2) { const pool = [...ORDRES].sort(() => Math.random() - 0.5); P.forEach((p, i) => orders.push({ player: p.id, round: g.round, text: pool[i % pool.length], done: null })); }
+      botsRound(); return g.round;
     },
-    nadal_ask: a => {
-      if (g.status !== 'drawn' || g.chapter < 3) fail('ENCARA_NO');
-      if (questions.some(q => q.asker === me().id && q.round === g.chapter)) fail('JA_PREGUNTAT');
-      const q = { id: nid++, asker: me().id, round: g.chapter, q: a.p_q, a: null }; questions.push(q); g.magic += 1;
-      const gf = byId(me().giftee);
-      later(3000, () => { const t = a.p_q.toLowerCase(); q.a = gf.bot.traits.some(w => t.includes(w)) ? 'Sí' : Math.random() < 0.15 ? 'Potser' : 'No'; g.magic += 2; });
-    },
-    nadal_answer: a => { const q = questions.find(x => x.id === a.p_qid); if (!q || q.a) fail('JA_RESPOST'); q.a = a.p_answer; g.magic += 2; },
-    nadal_propose: a => {
-      if (g.chapter < 4) fail('ENCARA_NO');
-      const o = P.find(p => p.alias === a.p_alias);
-      if (alliances.some(x => (x.a === o.id || x.b === o.id) && (x.a === me().id || x.b === me().id) && x.status !== 'declined')) fail('JA_EXISTEIX');
-      const al = { id: nid++, a: me().id, b: o.id, status: 'pending' }; alliances.push(al);
-      later(3000, () => { al.status = 'accepted'; g.magic += 2; later(2500, () => msgs.push({ al: al.id, from: o.id, body: pick(ALLY_SAYS) })); });
-    },
-    nadal_respond: a => { const al = alliances.find(x => x.id === a.p_id); al.status = a.p_accept ? 'accepted' : 'declined';
-      if (a.p_accept) { g.magic += 2; later(2500, () => msgs.push({ al: al.id, from: al.a, body: pick(ALLY_SAYS) })); } },
-    nadal_ally_say: a => { const al = alliances.find(x => x.id === a.p_id); msgs.push({ al: al.id, from: me().id, body: a.p_body });
-      later(3000, () => msgs.push({ al: al.id, from: al.a === me().id ? al.b : al.a, body: pick(['Interessant… Això em fa pensar en la Carla.', 'Mmm. Doncs jo diria que és en Dani.', 'Apunta-ho. Ens anirà bé.', 'Gràcies! Et passo les meves a la pròxima ronda.']) })); },
-    nadal_guess: a => { if (!me().guess) g.magic += 2; me().guess = a.p_player; },
-    nadal_save_push: () => {},
-    nadal_admin_remove: () => fail('NO_PERMIS'),
-    nadal_admin_draw: () => { const s = [...P].sort(() => Math.random() - 0.5); s.forEach((p, i) => { p.giftee = s[(i + 1) % s.length].id; }); g.status = 'drawn'; g.chapter = 1; botsPlayRound(); },
-    nadal_admin_next: () => { if (g.chapter >= 6) fail('ULTIM'); g.chapter++; botsPlayRound(); return g.chapter; },
-    nadal_admin_confirm: () => { g.status = 'confirmed'; },
-    nadal_admin_reveal: () => { g.status = 'revealed'; },
+    pes_admin_confirm: () => { if (g.round < 6) fail('ENCARA_NO'); g.status = 'confirmed'; },
+    pes_admin_reveal: () => { if (g.status !== 'confirmed') fail('ENCARA_NO'); g.status = 'revealed'; },
   };
 
   return {
-    reset,
-    async api(fn, args) { await new Promise(r => setTimeout(r, 120)); if (!H[fn]) fail('NO_PERMIS'); return H[fn](args); },
-    advance() {
-      if (g.status === 'lobby') return H.nadal_admin_draw();
-      if (g.status === 'drawn' && g.chapter < 6) return H.nadal_admin_next();
-      if (g.status === 'drawn') return H.nadal_admin_confirm();
-      if (g.status === 'confirmed') return H.nadal_admin_reveal();
+    token: i => P[i].token, name: i => P[i].name, preferFig: i => HUMANS[i]?.fig,
+    subscribe(f) { subs.add(f); return () => subs.delete(f); },
+    reset() { reset(); changed(); },
+    async api(fn, args) {
+      await new Promise(r => setTimeout(r, 60)); if (!H[fn]) fail('NO_PERMIS');
+      const out = H[fn](args || {});
+      if (!['pes_state', 'pes_audio', 'pes_admin_state'].includes(fn)) setTimeout(changed, 0); // només avisa quan canvia alguna cosa
+      return out;
     },
-    label() { return g.status === 'lobby' ? 'Fes el sorteig' : g.status === 'drawn' ? (g.chapter < 6 ? `Ronda ${g.chapter + 1}` : 'L’Esperit diu la veritat') : g.status === 'confirmed' ? 'Dia dels regals' : 'Final'; },
-    where() { return g.status === 'lobby' ? 'Sala d’espera' : g.status === 'drawn' ? `Ronda ${g.chapter} de 6` : g.status === 'confirmed' ? 'Setmana de comprar regals' : 'Revelació'; },
-    secret() { return byId(me().giftee)?.name; },
+    phase() { return g.status === 'lobby' ? 'Sala d’espera' : g.status === 'picking' ? 'Triant a cegues' : g.status === 'playing' ? `Ronda ${g.round} de 6` : g.status === 'confirmed' ? 'Setmana de comprar regals' : 'Revelació'; },
+    // dreceres del director de la simulació
+    auto(i) { // fa per la persona i el pas obligatori (triar figura / triar a cegues)
+      const p = P[i];
+      if (g.status === 'lobby' && !p.figure) { const free = FIGURES.find(f => f.id === p.prefer && !byFig(f.id)) || FIGURES.find(f => !byFig(f.id)); p.figure = free.id; }
+      if (g.status === 'picking' && !p.target) { const free = freeFor(p); if (free.length) p.target = pick(free).id; }
+      changed();
+    },
+    secret(i) { const t = byId(P[i].target); return t ? `${fig(t.figure).name} = ${t.name}` : '—'; },
+    status: () => g.status, round: () => g.round,
   };
 }

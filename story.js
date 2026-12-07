@@ -1,50 +1,118 @@
-// «L'Esperit i els Gripaus» — amic invisible on has de DESCOBRIR a qui fas el regal.
-// Textos curts: com a màxim 2 frases per pantalla.
+// «El Pessebre dels Secrets» — contingut del joc. Narrador: el Caganer de l'Estelat.
+// Textos curts. Tot en català.
+
+export const FIGURES = [
+  { id: 'pastor', name: 'El Pastor que Ronca' },
+  { id: 'bugadera', name: 'La Bugadera Xafardera' },
+  { id: 'angel', name: 'L’Àngel Despistat' },
+  { id: 'castanyera', name: 'La Castanyera' },
+  { id: 'pescador', name: 'El Pescador Mentider' },
+  { id: 'melcior', name: 'El Rei Melcior sense Camell' },
+  { id: 'bou', name: 'El Bou que no Mou' },
+  { id: 'mula', name: 'La Mula de Gimnàs' },
+  { id: 'filadora', name: 'La Filadora Embolicada' },
+  { id: 'dimoni', name: 'El Dimoni Bo' },
+  { id: 'llenyataire', name: 'El Llenyataire' },
+  { id: 'pastora', name: 'La Pastora Influencer' },
+  { id: 'forner', name: 'El Forner Enfarinat' },
+  { id: 'patge', name: 'El Patge Adormit' },
+];
+export const fig = id => FIGURES.find(f => f.id === id) || { id, name: id };
+export const figl = id => { const n = fig(id).name; return n[0].toLowerCase() + n.slice(1); }; // a mig frase: «el Pastor»
 
 export const TUTORIAL = [
-  { pic: 'toad', title: 'Els gripaus han tornat a Ribes', text: 'Han robat la màgia de l’Esperit de Nadal. Només la recuperarà si feu l’amic invisible més misteriós de la història.' },
-  { pic: 'gift', title: 'Has de fer un regal a algú…', text: '…però no saps a qui! L’Esperit ha fet el sorteig en secret i no t’ho dirà.' },
-  { pic: 'ask', title: 'L’Esperit fa preguntes', text: 'Cada pocs dies fa preguntes a tothom. Tu reps les respostes de la persona a qui regales: la teva persona misteriosa.' },
-  { pic: 'think', title: 'Descobreix qui és', text: 'Amb les pistes, endevina qui és. A cada ronda es desbloquegen coses noves per ajudar-te… o per fer la guitza.' },
-  { pic: 'spirit', title: 'Una setmana abans, la veritat', text: 'Fas la teva aposta i l’Esperit et diu si l’has encertat i a qui regales de veritat. Tindràs temps de comprar el regal.' },
+  { pic: 'caganer', title: 'Sóc el Caganer', text: 'Cada Nadal m’amaguen en un racó del pessebre. Aquest any m’he cansat: el pessebre el munto jo, i les figures sereu vosaltres.' },
+  { pic: 'figures', title: 'Tria la teva figura', text: 'Seràs una figura del pessebre. Ningú no sabrà quina ets: aquest és el secret.' },
+  { pic: 'gift', title: 'Tria a cegues a qui regales', text: 'Després agafaràs una altra figura. La persona que s’hi amaga és a qui faràs el regal… però no saps qui és!' },
+  { pic: 'pistes', title: 'Descobreix-ho amb pistes', text: 'Cada ronda les figures es vesteixen, parlen per la meva ràdio i compleixen ordres secretes. Observa i endevina.' },
+  { pic: 'tron', title: 'I compte amb el meu tron', text: 'Qui respon primer cada ronda seu al meu tron i pot fer una putada a qui vulgui. Mua-ha-ha.' },
 ];
 
-// Què es desbloqueja a cada ronda
-export const UNLOCKS = [
-  { round: 1, title: 'Preguntes de l’Esperit', text: 'Respon i rep les respostes de la teva persona misteriosa.' },
-  { round: 3, title: 'Pregunta-li tu', text: 'Una pregunta de sí o no a la teva persona misteriosa a cada ronda.' },
-  { round: 4, title: 'Aliats', text: 'Fes equip amb algú per compartir pistes.' },
-  { round: 5, title: 'Carta de desitjos', text: 'Omple-la: la veurà qui et regala quan sàpiga que ets tu.' },
-  { round: 5, title: 'Trampes dels gripaus', text: 'Pistes falses i altres maldats.', soon: true },
-  { round: 6, title: 'La teva aposta', text: 'Digues qui creus que és la teva persona misteriosa.' },
-];
-
+// Rondes: tipus de pista + què es desbloqueja
 export const ROUNDS = [
   null,
-  { title: 'Els gripaus arriben', story: 'Han entrat per les clavegueres de Ribes i ho han deixat tot ple de bava. Comencem fàcil, per escalfar.',
-    qs: [{ q: 'Dolç o salat?', opts: ['Dolç', 'Salat', 'Tots dos'] },
-         { q: 'Quin és el teu color preferit?', opts: ['Vermell', 'Blau', 'Verd', 'Groc', 'Negre', 'Blanc', 'Rosa', 'Lila', 'Taronja'] }] },
-  { title: 'El rastre de bava', story: 'Hem trobat un rastre de bava fins a la plaça. Seguim-lo amb més preguntes.',
-    qs: [{ q: 'Platja o muntanya?', opts: ['Platja', 'Muntanya', 'Sofà'] },
-         { q: 'El teu diumenge perfecte és…', opts: ['Dormir fins tard', 'Fer esport', 'Sortir amb amics', 'Sèries i manta', 'Dinar familiar', 'Viatjar'] }] },
-  { title: 'El Rei Gripau', story: 'Té una corona de llauna i diu que mai no endevinareu a qui regaleu. Des d’ara, podeu preguntar directament.',
-    qs: [{ q: 'Gos o gat?', opts: ['Gos', 'Gat', 'Cap dels dos', 'Tots dos'] },
-         { q: 'A quina hora t’aixeques el cap de setmana?', opts: ['Abans de les 9', 'Entre les 9 i les 11', 'Després de les 11', 'A la tarda'] }] },
-  { title: 'La cançó que espanta gripaus', story: 'Els gripaus odien les nadales i fugen dels grups. Des d’ara, podeu fer aliats.',
-    qs: [{ q: 'Quina cançó cantes a la dutxa?', text: 'Ex.: una de Txarango' },
-         { q: 'Quin superpoder voldries?', opts: ['Volar', 'Ser invisible', 'Teletransportar-me', 'Llegir ments', 'No haver de dormir mai'] }] },
-  { title: 'El pou dels secrets', story: 'Els gripaus guarden secrets al fons d’un pou. Avui l’Esperit en vol un de vostre, i la vostra carta de desitjos.',
-    qs: [{ q: 'Un record de quan eres petit o petita', text: 'Ex.: em vaig perdre en un supermercat' },
-         { q: 'Ets puntual?', opts: ['Sempre arribo abans', 'Puntual', 'Una mica tard', 'Molt tard, sempre'] }] },
-  { title: 'L’última nit', story: 'Demà l’Esperit revelarà la veritat. Última pista i fes la teva aposta.',
-    qs: [{ q: 'Una paraula o expressió que dius massa', text: 'Ex.: «brutal»' },
-         { q: 'Una cosa que només faries tu', text: 'Ex.: portar tàpers a totes les festes' }] },
+  { kind: 'vesteix', title: 'Vesteix la figura', story: 'Les figures arriben al pessebre despullades. Vestim-les!', unlock: ['tron'] },
+  { kind: 'radio', title: 'Ràdio Caganer', story: 'Obro la meva ràdio pirata. Parleu sense por: us canviaré la veu.', unlock: ['ordres'] },
+  { kind: 'vesteix', title: 'Vesteix la figura (versió canalla)', story: 'Ara les preguntes piquen una mica més.', unlock: ['pregunta'] },
+  { kind: 'radio', title: 'Ràdio Caganer, segona emissió', story: 'Tornem a l’aire. I ara podeu fer aliances.', unlock: ['aliats'] },
+  { kind: 'vesteix', title: 'Els últims detalls', story: 'Les figures ja gairebé estan acabades. I toca la carta de desitjos.', unlock: ['carta'] },
+  { kind: 'radio', title: 'L’última emissió', story: 'Últim missatge per la ràdio. Després, aposta!', unlock: ['aposta'] },
+];
+export const UNLOCK_INFO = {
+  tron: { r: 1, title: 'El Tron del Caganer', text: 'Qui respon primer pot fer una putada.' },
+  ordres: { r: 2, title: 'Ordres secretes', text: 'Cada figura rep una ordre per a la propera quedada.' },
+  pregunta: { r: 3, title: 'Pregunta-li tu', text: 'Una pregunta de sí o no a la figura que vas triar.' },
+  aliats: { r: 4, title: 'Aliats', text: 'Fes equip amb una altra figura per compartir sospites.' },
+  carta: { r: 5, title: 'Carta de desitjos', text: 'La veurà qui et regala quan sàpiga que ets tu.' },
+  aposta: { r: 6, title: 'L’aposta', text: 'Digues qui creus que s’amaga darrere la teva figura triada.' },
+};
+
+// Preguntes de «Vesteix la figura»: cada opció és un accessori que es veu a la figura.
+// pose: 'terra' → la figura surt estirada a terra.
+export const VESTEIX = {
+  1: [
+    { q: 'A quina hora acabes una festa?', opts: [
+      { t: 'Abans de les 12', e: '🛏️' }, { t: 'A les 3', e: '🕒' }, { t: 'Quan surt el sol', e: '🌅' }, { t: 'Pels terres', e: '🫠', pose: 'terra' }] },
+    { q: 'Qui ets al grup de WhatsApp?', opts: [
+      { t: 'El dels àudios de 5 minuts', e: '🎙️' }, { t: 'El que no llegeix mai', e: '🙈' }, { t: 'El dels mems', e: '🤡' }, { t: 'El que només diu «ok»', e: '👌' }] },
+  ],
+  3: [
+    { q: 'De què series capaç per un pernil?', opts: [
+      { t: 'De vendre la sogra', e: '👵' }, { t: 'De fer el ridícul en públic', e: '💃' }, { t: 'De tatuar-me’l', e: '🍖' }, { t: 'De res, sóc vegà', e: '🥦' }] },
+    { q: 'El teu superpoder de festa', opts: [
+      { t: 'Ballar fins que tanquen', e: '🕺' }, { t: 'Desaparèixer sense dir adeu', e: '🥷' }, { t: 'Fer amics al lavabo', e: '🚽' }, { t: 'Acabar posant música', e: '🎧' }] },
+  ],
+  5: [
+    { q: 'Què portes sempre a la butxaca?', opts: [
+      { t: 'Clínex', e: '🤧' }, { t: 'Xiclets', e: '🍬' }, { t: 'Tiquets vells', e: '🧾' }, { t: 'Res, ho perdo tot', e: '🕳️' }] },
+    { q: 'Si trobessis 1.000 € al carrer…', opts: [
+      { t: 'Me’n vaig de viatge', e: '🧳' }, { t: 'Festa per a tothom', e: '🍾' }, { t: 'A la guardiola', e: '🐷' }, { t: 'Els tornaria', e: '😇' }] },
+  ],
+};
+
+// Preguntes de la ràdio: es respon amb un àudio (veu distorsionada).
+export const RADIO = {
+  2: 'Explica la teva millor anècdota de festa en 15 segons.',
+  4: 'Imita algú del grup (sense dir qui és!).',
+  6: 'Digues una frase que només diries tu.',
+};
+
+// Ordres secretes per a la propera quedada
+export const ORDRES = [
+  'Toca’t l’orella cada cop que algú digui «Nadal».',
+  'Digues «quina cagada» en una conversa, sense venir a tomb.',
+  'Fes un brindis per algú sense cap motiu.',
+  'Porta alguna cosa vermella al cap.',
+  'Parla de Ribes almenys tres vegades.',
+  'Canta una nadala fluixet quan hi hagi un silenci.',
+  'Demana l’hora a la mateixa persona dues vegades.',
+  'Riu molt fort d’un acudit dolent.',
+  'Porta mitjons desaparellats i ensenya’ls.',
+  'Digues «literalment» cinc vegades.',
+  'Pica l’ullet a tres persones diferents.',
+  'Seu sempre al costat de la mateixa persona.',
+  'Fes veure que reps una trucada important.',
+  'Saluda algú amb una reverència.',
+  'Recomana una pel·lícula que no has vist.',
+  'Aplaudeix quan arribi el menjar.',
 ];
 
-export const CONFIRM_TEXT = 'Els gripaus tremolen: l’Esperit ja pot dir-vos la veritat. Ara teniu una setmana per comprar el regal.';
-export const REVEAL_TEXT = 'La màgia torna a l’Esperit i els gripaus salten cap al riu. Mireu qui regalava a qui!';
+// Putades del Tron
+export const PUTADES = [
+  { id: 'bloqueig', e: '🔒', title: 'Bloqueig', text: 'No podrà contestar ni mirar pistes fins que superi un repte de rescat.' },
+  { id: 'rumor', e: '🗣️', title: 'Rumor fals', text: 'Escriu un rumor que sortirà al costat de la seva figura.' },
+  { id: 'esquirol', e: '🐿️', title: 'Veu d’esquirol', text: 'Els seus àudios sonaran amb veu d’esquirol durant aquesta ronda.' },
+  { id: 'caca', e: '💩', title: 'Caca al cap', text: 'Perquè sí. Durant 24 hores.' },
+];
+export const RESCATS = [
+  'Foto amb barba d’espuma d’afaitar, com el Pare Noel.',
+  'Foto posant com el Caganer (amb roba, si us plau).',
+  'Foto amb un mitjó al cap.',
+  'Foto abraçant un electrodomèstic.',
+  'Selfie amb la cara que fa el tió quan el piquen.',
+  'Foto vestit amb tres jerseis alhora.',
+];
 
-// Carta de desitjos: un formulari ràpid en lloc d'escriure.
 export const WISH = {
   likes: ['Llibres', 'Cuina', 'Esport', 'Música', 'Jocs de taula', 'Videojocs', 'Plantes', 'Cosmètica', 'Roba', 'Viatges', 'Xocolata', 'Cinema i sèries', 'Manualitats', 'Tecnologia', 'Muntanya', 'Mascotes'],
   sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
