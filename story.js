@@ -32,7 +32,7 @@ export const TUTORIAL = [
 export const ROUNDS = [
   null,
   { kind: 'vesteix', title: 'Vesteix la figura', story: 'Les figures arriben al pessebre despullades. Vestim-les!', unlock: ['tron'] },
-  { kind: 'radio', title: 'Ràdio Caganer', story: 'Obro la meva ràdio pirata. Parleu sense por: us canviaré la veu.', unlock: ['ordres'] },
+  { kind: 'radio', title: 'Ràdio Caganer', story: 'Obro la meva ràdio pirata. Parleu sense por: us canviaré la veu.', unlock: [] },
   { kind: 'vesteix', title: 'Vesteix la figura (versió canalla)', story: 'Ara les preguntes piquen una mica més.', unlock: ['pregunta'] },
   { kind: 'radio', title: 'Ràdio Caganer, segona emissió', story: 'Tornem a l’aire. I ara podeu fer aliances.', unlock: ['aliats'] },
   { kind: 'vesteix', title: 'Els últims detalls', story: 'Les figures ja gairebé estan acabades. I toca la carta de desitjos.', unlock: ['carta'] },
@@ -40,7 +40,6 @@ export const ROUNDS = [
 ];
 export const UNLOCK_INFO = {
   tron: { r: 1, title: 'El Tron del Caganer', text: 'Qui respon primer pot fer una putada.' },
-  ordres: { r: 2, title: 'Ordres secretes', text: 'Cada figura rep una ordre per a la propera quedada.' },
   pregunta: { r: 3, title: 'Pregunta-li tu', text: 'Una pregunta de sí o no a la figura que vas triar.' },
   aliats: { r: 4, title: 'Aliats', text: 'Fes equip amb una altra figura per compartir sospites.' },
   carta: { r: 5, title: 'Carta de desitjos', text: 'La veurà qui et regala quan sàpiga que ets tu.' },
@@ -76,6 +75,9 @@ export const RADIO = {
   4: 'Imita algú del grup (sense dir qui és!).',
   6: 'Digues una frase que només diries tu.',
 };
+
+// Preguntes per defecte (l'organitzador les pot canviar). kind: opcions | veu | text
+export const DEFAULT_QS = [1, 2, 3, 4, 5, 6].flatMap(r => r % 2 ? VESTEIX[r].map(x => ({ round: r, kind: 'opcions', q: x.q, opts: x.opts })) : [{ round: r, kind: 'veu', q: RADIO[r], opts: [] }]);
 
 // Ordres secretes per a la propera quedada
 export const ORDRES = [
