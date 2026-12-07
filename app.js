@@ -285,9 +285,9 @@ function voteUI(v) {
 }
 function rescueUI() {
   const b = S.me.block, mine = S.feed.find(f => f.vote?.isMe)?.vote;
-  return `<b>🔒 T'han bloquejat!</b> No pots jugar fins que el grup t'alliberi. Fes aquest repte i envia'n la foto:<p class="order">${esc(b?.rescat)}</p>
+  return `<b>🔒 T'han bloquejat!</b> No pots jugar fins que el grup t'alliberi. Fes aquest repte i envia'n la foto:<p class="order">${esc(b?.rescat)}</p><p class="hint">⚠️ Que no se’t vegi la cara ni res que et delati (mans, roba, casa…). Si et reconeixen, tothom sabrà quina figura ets!</p>
     ${b?.photo ? `<span class="small">Foto enviada! El grup està votant: ${mine ? `${mine.yes} sí · ${mine.no} no (calen ${votesNeeded()} sí, ${voteLeft(mine)})` : 'esperant vots…'}</span>`
-      : `<div class="row"><label class="btn sm">📷 Fes la foto<input type="file" accept="image/*" capture="user" data-act="rescue" hidden></label>${SIM ? '<button class="btn sm ghost" data-act="demo-photo">Usa una foto de prova</button>' : ''}</div>`}`;
+      : `<div class="row"><label class="btn sm">📷 Fes la foto<input type="file" accept="image/*" capture="environment" data-act="rescue" hidden></label>${SIM ? '<button class="btn sm ghost" data-act="demo-photo">Usa una foto de prova</button>' : ''}</div>`}`;
 }
 
 function feedHTML(shown) {
@@ -431,7 +431,7 @@ function rescatEditor() {
   const lib = rescatLib();
   const ed = (i, t) => `<form class="row" data-form="rlib" data-i="${i ?? ''}" style="margin:6px 0"><input name="t" maxlength="200" required value="${esc(t || '')}" placeholder="Ex.: Foto fent el pi amb barret de Nadal" style="flex:1" aria-label="Repte"><button class="btn sm">Desa</button><button type="button" class="btn sm ghost" data-act="rlib-cancel">✕</button></form>`;
   return `<details class="qround" ${rescatEdit != null ? 'open' : ''}><summary class="small"><b>🔒 Reptes de bloqueig</b> (${lib.length}) · toca per editar-los</summary>
-    <p class="small muted">Si qui guanya el tron fa un bloqueig, la víctima haurà de fer aquest repte i enviar-ne la foto. A cada pregunta amb tron pots triar quin toca, o deixar-ho a l’atzar.</p>
+    <p class="small muted">Si qui guanya el tron fa un bloqueig, la víctima haurà de fer aquest repte i enviar-ne la foto. A cada pregunta amb tron pots triar quin toca, o deixar-ho a l’atzar.</p><p class="hint">⚠️ Que siguin fotos on no surti la persona: tothom veu de quina figura és la foto, i si surt la cara se sabrà qui és.</p>
     <ul class="olib">${lib.map((t, i) => rescatEdit === i ? `<li>${ed(i, t)}</li>` : `<li><span>${esc(t)}</span><span class="qbtns"><button class="btn sm ghost" data-act="rlib-edit" data-i="${i}">Edita</button><button class="btn sm ghost" data-act="rlib-del" data-i="${i}">${armed === 'rdel' + i ? 'Segur?' : 'Esborra'}</button></span></li>`).join('')}</ul>
     ${rescatEdit === 'new' ? ed(null, '') : '<button class="btn sm ghost" data-act="rlib-add">+ Afegeix un repte</button>'}</details>`;
 }

@@ -107,13 +107,14 @@ export const PUTADES = [
   { id: 'esquirol', e: '🐿️', title: 'Veu d’esquirol', text: 'Els seus àudios sonaran amb veu d’esquirol durant 24 hores.' },
   { id: 'caca', e: '💩', title: 'Caca al cap', text: 'Perquè sí. Durant 24 hores.' },
 ];
+// Reptes de rescat: fotos que NO delatin qui ets (res de cares, mans ni coses de casa reconeixibles)
 export const RESCATS = [
-  'Foto amb barba d’espuma d’afaitar, com el Pare Noel.',
-  'Foto posant com el Caganer (amb roba, si us plau).',
-  'Foto amb un mitjó al cap.',
-  'Foto abraçant un electrodomèstic.',
-  'Selfie amb la cara que fa el tió quan el piquen.',
-  'Foto vestit amb tres jerseis alhora.',
+  'Dibuixa el Caganer en un paper i fes-ne una foto.',
+  'Disfressa una fruita de Pare Noel i fes-li una foto.',
+  'Escriu «VISCA EL CAGANER» amb menjar i fes-ne una foto.',
+  'Fes un ninot de neu amb paper de vàter i fes-li una foto.',
+  'Fes un pessebre en miniatura amb coses de la nevera i fes-ne una foto.',
+  'Posa un barret de Nadal (fet amb el que vulguis) a una tassa i fes-li una foto.',
 ];
 
 export const WISH = {
