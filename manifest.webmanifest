@@ -1,7 +1,7 @@
 {
-  "name": "L'Espurna Perduda",
-  "short_name": "Espurna",
-  "description": "L'amic invisible on heu de tornar la màgia a l'Esperit de Nadal.",
+  "name": "L'Esperit i els Gripaus",
+  "short_name": "Gripaus",
+  "description": "L'amic invisible de l'Esperit de Nadal i els gripaus de Ribes.",
   "lang": "ca",
   "start_url": "./",
   "scope": "./",

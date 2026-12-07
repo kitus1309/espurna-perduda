@@ -1,4 +1,4 @@
-﻿const CACHE = 'espurna-v2';
+﻿const CACHE = 'espurna-v3';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'spirit.js', 'story.js', 'sim.js', 'icon.svg', 'icon-192.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

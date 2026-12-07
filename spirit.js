@@ -1,3 +1,20 @@
+// Un gripau de Ribes (crown = el Rei Gripau).
+export function gripau(crown = false, cls = '') {
+  return `<svg class="toad ${cls}" viewBox="0 0 200 170" role="img" aria-label="${crown ? 'El Rei Gripau' : 'Un gripau de Ribes'}">
+  <ellipse cx="100" cy="160" rx="70" ry="8" fill="#0004"/>
+  <path d="M30 140 C20 100 40 70 100 70 C160 70 180 100 170 140 C165 156 140 160 100 160 C60 160 35 156 30 140Z" fill="#5f9e3a"/>
+  <path d="M55 150 C60 132 80 126 100 126 C120 126 140 132 145 150Z" fill="#c9de8c"/>
+  <circle cx="62" cy="76" r="26" fill="#5f9e3a"/><circle cx="138" cy="76" r="26" fill="#5f9e3a"/>
+  <circle cx="62" cy="74" r="17" fill="#fff8d6"/><circle cx="138" cy="74" r="17" fill="#fff8d6"/>
+  <ellipse cx="66" cy="76" rx="7" ry="10" fill="#1d1a24"/><ellipse cx="134" cy="76" rx="7" ry="10" fill="#1d1a24"/>
+  <path d="M44 60 L80 66" stroke="#2f5a1a" stroke-width="5" stroke-linecap="round"/><path d="M156 60 L120 66" stroke="#2f5a1a" stroke-width="5" stroke-linecap="round"/>
+  <path d="M60 112 Q100 128 140 112" stroke="#2f5a1a" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <circle cx="84" cy="96" r="3" fill="#2f5a1a"/><circle cx="116" cy="96" r="3" fill="#2f5a1a"/>
+  <circle cx="45" cy="118" r="5" fill="#4b8530"/><circle cx="158" cy="110" r="6" fill="#4b8530"/><circle cx="150" cy="132" r="4" fill="#4b8530"/>
+  ${crown ? '<path d="M72 50 L74 22 L88 38 L100 16 L112 38 L126 22 L128 50Z" fill="#f2c14e" stroke="#b98a1e" stroke-width="3" stroke-linejoin="round"/><circle cx="100" cy="40" r="5" fill="#c8323a"/>' : ''}
+</svg>`;
+}
+
 // L'Esperit de Nadal: un petit esperit de neu amb una flama al cap.
 // pct (0-100) controla quanta màgia li queda: color, flama, brillantor i cara.
 export function spirit(pct = 0, cls = '') {
