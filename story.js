@@ -31,7 +31,7 @@ export const TUTORIAL = [
 // Coses que l'organitzador engega quan vol (al principi totes apagades)
 export const FEATURES = {
   pregunta: { e: '❓', title: 'Preguntes personals', text: 'Demanar al Caganer fer una pregunta de sí o no a la figura que vas triar.' },
-  aliats: { e: '🤝', title: 'Aliats', text: 'Fes equip amb una altra figura per compartir sospites.' },
+  aliats: { e: '🤝', title: 'Aliats secrets', text: 'El Caganer et dona un aliat: veus les pistes que investiga i us ajudeu, sense saber qui sou.' },
   carta: { e: '💌', title: 'Carta de desitjos', text: 'La veurà qui et regala quan sàpiga que ets tu.' },
   aposta: { e: '🎯', title: 'L’aposta', text: 'Digues qui creus que s’amaga darrere la teva figura triada.' },
 };

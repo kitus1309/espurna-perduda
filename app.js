@@ -1,4 +1,4 @@
-import { FIGURES, fig, figl, TUTORIAL, FEATURES, CAGANER_NO, HISTORIA, FINAL, ORDRES, PUTADES, WISH } from './story.js';
+import { FIGURES, fig, figl, TUTORIAL, FEATURES, CAGANER_NO, HISTORIA, FINAL, RESCATS, ORDRES, PUTADES, WISH } from './story.js';
 import { startRec, stopRec, recording, distort, play, photoDataUrl } from './audio.js';
 
 const SB = 'https://qzzgtmmvtqctpqhirqqv.supabase.co';
@@ -29,7 +29,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(PFX + k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem(PFX + k); } catch {} },
 };
-const FLAGS = ['onboarded', 'askSeen', 'confSeen', 'tab', 'seenFeed'];
+const FLAGS = ['onboarded', 'askSeen', 'confSeen', 'tab', 'seenFeed', 'seenAlly'];
 if (SIM) { FLAGS.forEach(k => LS.del(k)); LS.set('token', SIM.token(DEMO_I)); LS.set('admin', DEMO_I === 0 ? 'demo-admin' : null); }
 else if (qs.get('t')) { LS.set('token', qs.get('t')); if (qs.get('m')) LS.set('admin', qs.get('m')); history.replaceState(null, '', location.pathname); }
 if (!SIM && qs.get('c')) { LS.set('invite', qs.get('c').toUpperCase().slice(0, 5)); history.replaceState(null, '', location.pathname); }
@@ -126,7 +126,7 @@ function tabs() {
   const t = [['pessebre', 'El Caganer', '📣']];
   if (S.me.targetFigure) t.push(['investiga', 'Investiga', '🔍']);
   t.push(['jo', 'La meva figura', '🙋']);
-  if (unlocked('aliats') || S.alliances.length) t.push(['aliats', 'Aliats', '🤝']);
+  if (S.allies) t.push(['aliats', 'Aliats', '🤝']);
   if (admin && A) t.push(['admin', 'Organitza', '⚙️']);
   return t;
 }
@@ -140,7 +140,9 @@ function renderTabs() {
   if (tab === 'pessebre' && document.visibilityState === 'visible' && last) LS.set('seenFeed', last);
   const seen = LS.get('seenFeed', ''), news = S.feed.filter(f => f.at > seen || (f.vote && !f.vote.isMe && f.vote.mine == null)).length;
   if (navigator.setAppBadge && !SIM) (news ? navigator.setAppBadge(news) : navigator.clearAppBadge()).catch(() => {});
-  const count = { pessebre: news, investiga: playing() ? S.me.askCredits || 0 : 0 }, dot = { aliats: S.alliances.some(a => a.status === 'pending' && !a.mine) };
+  const count = { pessebre: news, investiga: playing() ? S.me.askCredits || 0 : 0 }, lastAlly = (S.allies?.msgs || []).filter(m => !m.me).at(-1)?.at || '';
+  if (tab === 'aliats' && lastAlly) LS.set('seenAlly', lastAlly);
+  const dot = { aliats: lastAlly > LS.get('seenAlly', '') };
   nav.innerHTML = T.map(([k, l, e]) => `<button data-tab="${k}" ${tab === k ? 'aria-current="page"' : ''}>${count[k] ? `<span class="badge ${k === 'investiga' ? 'q' : ''}">${count[k] > 99 ? '99+' : count[k]}</span>` : dot[k] ? '<span class="pip"></span>' : ''}<span class="ti" aria-hidden="true">${e}</span>${l}</button>`).join('');
 }
 
@@ -313,7 +315,7 @@ function pessebre() {
 }
 
 function clueList(f) {
-  if (!f.visible && !f.mine) return `<p class="hint">Les pistes d'aquesta figura només les veu qui l'ha triada. Però la caca, els rumors i els bloquejos sí que es veuen.</p>`;
+  if (!f.visible && !f.mine && !f.allyTarget) return `<p class="hint">Les pistes d'aquesta figura només les veu qui l'ha triada. Però la caca, els rumors i els bloquejos sí que es veuen.</p>`;
   const rows = S.questions.map(Q => {
     const a = f.answers.find(x => x.qdef === Q.id), o = a && Q.kind === 'opcions' && Q.opts.find(o => o.t === a.answer);
     const val = !a ? '<span class="a wait">encara no</span>' : Q.kind === 'veu' ? `<span class="a"><button class="btn sm ghost" data-act="listen" data-fig="${esc(f.figure)}" data-q="${Q.id}" data-sq="${f.squirrel ? 1 : ''}">▶ Escolta</button></span>` : `<span class="a">${o?.e || ''} ${esc(a.answer)}</span>`;
@@ -372,15 +374,28 @@ function jo() {
   ${S.game.status === 'revealed' ? (me.wish ? `<div class="card"><h3>La meva carta</h3>${wishView(w)}</div>` : '') : unlocked('carta') || S.confirm ? (me.wish && !wishEdit ? `<div class="card"><h3>La meva carta</h3>${wishView(w)}<button class="btn sm ghost" data-act="wish-edit">Canvia-la</button></div>` : wishForm(w)) : `<div class="card locked"><h3>💌 Carta de desitjos</h3><p class="small muted" style="margin:0">El Caganer l'obrirà més endavant.</p></div>`}
   ${setupCard()}`;
 }
+// Aliats secrets: el Caganer et dona un aliat (o dos si sou senars). No sabeu qui sou i no us ho podeu dir:
+// només parleu amb frases del Caganer. Tu veus les pistes de la figura que investiga el teu aliat, i ell les de la teva.
+const ALLY_MSG = {
+  crec: ['Crec que [figura] és [persona]', 1, 1], nocrec: ['No crec que [figura] sigui [persona]', 1, 1],
+  fixa: ['Fixa’t en [figura]', 1, 0], pista: ['Les pistes de [figura] em sonen d’algú', 1, 0],
+  bona: ['Bona pista! 👍', 0, 0], nidea: ['Ni idea 🤷', 0, 0], gairebe: ['Ja ho tinc gairebé! 🔍', 0, 0], ajuda: ['Ajuda’m, estic perdut 😵', 0, 0], gracies: ['Gràcies, aliat! 🤝', 0, 0],
+};
+let allyKind = 'crec';
 function aliats() {
-  const live = playing(), acc = S.alliances.filter(a => a.status === 'accepted'), inc = S.alliances.filter(a => a.status === 'pending' && !a.mine), out = S.alliances.filter(a => a.status === 'pending' && a.mine);
-  const taken = new Set(S.alliances.map(a => a.other));
-  return `<h2>Aliats</h2><p class="muted">Fes equip amb una altra figura per compartir sospites. No saps qui és… i ella tampoc sap qui ets tu.</p>
-  ${inc.map(a => `<div class="card"><p><b>${esc(fig(a.other).name)}</b> vol ser el teu aliat.</p><div class="row"><button class="btn sm" data-act="ally-yes" data-id="${a.id}">Accepta</button><button class="btn sm ghost" data-act="ally-no" data-id="${a.id}">No</button></div></div>`).join('')}
-  ${acc.map(a => `<div class="card"><h3>${img(a.other, 'av')} ${esc(fig(a.other).name)}</h3><div class="chat">${a.msgs.map(m => `<div class="msg ${m.me ? 'me' : ''}">${esc(m.body)}</div>`).join('') || '<p class="small muted">Encara no us heu dit res.</p>'}</div>
-    ${live ? `<form class="row" data-form="say" data-id="${a.id}"><input name="body" maxlength="600" required placeholder="Escriu-li" style="flex:1" aria-label="Missatge"><button class="btn sm">Envia</button></form>` : ''}</div>`).join('')}
-  ${out.length ? `<div class="card"><h3>Esperant resposta</h3>${out.map(a => `<p>${esc(fig(a.other).name)}</p>`).join('')}</div>` : ''}
-  ${live ? `<div class="minigrid">${S.figures.filter(f => !f.mine && !taken.has(f.figure)).map(f => `<button class="mini-f" data-act="ally" data-fig="${esc(f.figure)}">${img(f.figure)}<span>${esc(fig(f.figure).name)}</span></button>`).join('')}</div><p class="small muted">Toca una figura per proposar-li aliança.</p>` : ''}`;
+  const al = S.allies; if (!al) return '<h2>Aliats</h2><p class="muted">El Caganer encara no t’ha donat cap aliat.</p>';
+  const mems = al.members, one = mems.length === 1, live = playing();
+  const theirs = mems.map(m => m.targetFigure && m.targetFigure !== S.me.figure && S.figures.find(f => f.figure === m.targetFigure)).filter(Boolean);
+  const [, needF, needP] = ALLY_MSG[allyKind];
+  return `<h2>Aliats</h2>
+  ${caganer('caganer-riu', `${one ? 'El teu aliat secret és' : 'Els teus aliats secrets són'} <b>${mems.map(m => esc(figl(m.figure))).join(' i ')}</b>. No sabeu qui sou… i no us ho podeu dir: només podeu parlar amb les meves frases. Tu veus les pistes de la figura que ${one ? 'investiga' : 'investiguen'}, i l’altra banda veu les de la teva. Ajudeu-vos a descobrir a qui feu el regal!`, 'aliats', true)}
+  <div class="minigrid">${mems.map(m => `<div class="mini-f">${img(m.figure)}<span>${esc(fig(m.figure).name)}</span></div>`).join('')}</div>
+  <div class="card"><h3>💬 Parleu</h3><div class="chat">${al.msgs.map(m => `<div class="msg ${m.me ? 'me' : ''}">${!m.me && !one ? `<b class="small">${esc(fig(m.figure).name)}</b><br>` : ''}${esc(m.body)}</div>`).join('') || '<p class="small muted">Encara no us heu dit res.</p>'}</div>
+    ${live ? `<form data-form="allymsg" class="allyform"><select name="kind" aria-label="Què vols dir">${Object.entries(ALLY_MSG).map(([k, [t]]) => `<option value="${k}" ${k === allyKind ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+      ${needF ? `<select name="f" aria-label="Figura">${S.figures.map(f => `<option value="${esc(f.figure)}">${esc(fig(f.figure).name)}</option>`).join('')}</select>` : ''}
+      ${needP ? `<select name="p" aria-label="Persona">${S.roster.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select>` : ''}
+      <button class="btn sm">Envia</button></form>` : ''}</div>
+  ${theirs.map(f => `<h3 class="sub">🔍 La figura que investiga ${one ? 'el teu aliat' : 'un dels teus aliats'}</h3><div class="solo">${figCard(f, { tag: 'Del teu aliat' })}</div>${clueList(f)}`).join('')}`;
 }
 function revealHTML() {
   return `${caganer('caganer-tron', `<b>El pessebre es gira!</b> Mireu qui s’amagava darrere cada figura.<br><br>${esc(FINAL)}`, 'historia')}
@@ -409,6 +424,17 @@ function adminTab() {
   return `<h2>Organitza</h2>${adminCard()}${S.game.status === 'confirmed' ? '' : qEditor() + storyCard()}${playing() ? featuresCard() + askAdminCard() + ordersCard() : ''}`;
 }
 const KINDS = { opcions: 'Amb opcions (surt dibuixat a la figura)', veu: 'Àudio amb veu distorsionada', text: 'Resposta escrita' };
+// Reptes de rescat (bloqueig): llista editable i, a cada pregunta amb tron, quin toca
+const rescatLib = () => LS.get('rescatLib', null) || [...RESCATS];
+let rescatEdit = null;
+function rescatEditor() {
+  const lib = rescatLib();
+  const ed = (i, t) => `<form class="row" data-form="rlib" data-i="${i ?? ''}" style="margin:6px 0"><input name="t" maxlength="200" required value="${esc(t || '')}" placeholder="Ex.: Foto fent el pi amb barret de Nadal" style="flex:1" aria-label="Repte"><button class="btn sm">Desa</button><button type="button" class="btn sm ghost" data-act="rlib-cancel">✕</button></form>`;
+  return `<details class="qround" ${rescatEdit != null ? 'open' : ''}><summary class="small"><b>🔒 Reptes de bloqueig</b> (${lib.length}) · toca per editar-los</summary>
+    <p class="small muted">Si qui guanya el tron fa un bloqueig, la víctima haurà de fer aquest repte i enviar-ne la foto. A cada pregunta amb tron pots triar quin toca, o deixar-ho a l’atzar.</p>
+    <ul class="olib">${lib.map((t, i) => rescatEdit === i ? `<li>${ed(i, t)}</li>` : `<li><span>${esc(t)}</span><span class="qbtns"><button class="btn sm ghost" data-act="rlib-edit" data-i="${i}">Edita</button><button class="btn sm ghost" data-act="rlib-del" data-i="${i}">${armed === 'rdel' + i ? 'Segur?' : 'Esborra'}</button></span></li>`).join('')}</ul>
+    ${rescatEdit === 'new' ? ed(null, '') : '<button class="btn sm ghost" data-act="rlib-add">+ Afegeix un repte</button>'}</details>`;
+}
 function qEditor() {
   const live = playing(), over = ['confirmed', 'revealed'].includes(S.game.status);
   const form = q => `<form class="qform" data-form="qsave" data-id="${q?.id ?? ''}">
@@ -420,12 +446,14 @@ function qEditor() {
   const row = q => qedit?.id === q.id ? form(q) : `<div class="qrow ${q.launched ? 'done' : ''}"><div><b>${esc(q.q)}</b><br><span class="small muted">${q.kind === 'opcions' ? q.opts.map(o => `${o.e || ''} ${esc(o.t)}`).join(' · ') : KINDS[q.kind]}</span>
       <br><span class="small">${q.launched ? `✅ Llançada · ${q.answers} de ${A.players.length} han respost` : '⏳ Encara no llançada'} · ${q.throne ? (q.throneTaken ? '👑 algú ja seu al tron' : '👑 amb tron') : 'sense tron'}</span></div>
     <div class="qbtns">${live && !q.launched ? `<button class="btn sm" data-act="qlaunch" data-id="${q.id}">${armed === 'qlaunch' + q.id ? 'Segur?' : 'Llança-la'}</button>` : ''}
+      ${q.throne && !q.throneTaken && !over ? `<label class="small rlabel">🔒 Repte si algú fa un bloqueig<select data-rescat="${q.id}">${[...new Set([...rescatLib(), ...(q.rescat ? [q.rescat] : [])])].reduce((h, t) => h + `<option value="${esc(t)}" ${q.rescat === t ? 'selected' : ''}>${esc(t)}</option>`, `<option value="">🎲 Un repte a l’atzar</option>`)}</select></label>` : ''}
       ${!over && !q.throneTaken ? `<button class="btn sm ghost" data-act="qthrone" data-id="${q.id}" data-on="${q.throne ? '' : '1'}">${q.throne ? 'Treu el tron' : 'Posa-hi tron'}</button>` : ''}
       ${q.answers || over ? '' : `<button class="btn sm ghost" data-act="qedit" data-id="${q.id}">Edita</button><button class="btn sm ghost" data-act="qdel" data-id="${q.id}">${armed === 'qdel' + q.id ? 'Segur?' : 'Esborra'}</button>`}</div></div>`;
   const out = A.qdefs.filter(q => q.launched), next = A.qdefs.filter(q => !q.launched);
   return `<div class="card"><h3>Preguntes del Caganer</h3><p class="small muted">${live ? 'Llança-les quan vulguis, d’una en una. Arriben a tothom amb un avís, i qui respon primer seu al tron (si la pregunta en té).' : 'Prepara-les ara. Quan comenci el joc, les aniràs llançant d’una en una quan vulguis.'}</p>
     ${next.length ? `<div class="qround"><h4>Per llançar</h4>${next.map(row).join('')}</div>` : ''}
     ${over ? '' : `<div class="qround">${qedit && qedit.id == null ? form(null) : '<button class="btn sm ghost" data-act="qadd">+ Afegeix una pregunta</button>'}</div>`}
+    ${over ? '' : rescatEditor()}
     ${out.length ? `<div class="qround"><h4>Ja llançades</h4>${out.map(row).join('')}</div>` : ''}</div>`;
 }
 // La història: capítols que el Caganer explica a tothom quan l'organitzador vol
@@ -457,12 +485,25 @@ function askAdminCard() {
         <input name="own" maxlength="200" placeholder="…o escriu-la tu" aria-label="Resposta pròpia del Caganer">
         <button class="btn sm ghost" style="margin-top:6px">El Caganer diu que no</button></form></div>`).join('') : '<p class="small muted" style="margin-top:10px">Ara mateix ningú no demana res.</p>'}</div>`;
 }
+// Ordres secretes: la teva llista (exemples editables) i quina ordre va a cada figura
+const orderLib = () => LS.get('orderLib', null) || LS.get('orderList', ORDRES.join('\n')).split('\n').map(x => x.trim()).filter(Boolean);
+let orderEdit = null, orderPick = null;
 function ordersCard() {
-  const o = A.orders || {}, list = LS.get('orderList', ORDRES.join('\n'));
-  return `<div class="card"><h3>🕵️ Ordres secretes</h3><p class="small muted">Envia-les quan vulguis, per exemple el dia abans d'una quedada. Cadascú en rebrà una a l'atzar d'aquesta llista, i qui l'ha triat sabrà quina és.</p>
-    ${o.batch ? `<p class="small">Última tanda: ${o.done || 0} complertes · ${o.fail || 0} amb caca · ${(o.total || 0) - (o.done || 0) - (o.fail || 0)} pendents</p>` : ''}
-    <form data-form="orders"><textarea name="list" rows="6" aria-label="Llista d'ordres, una per línia">${esc(list)}</textarea>
-    <button class="btn wide" style="margin-top:8px">${armed === 'orders' ? 'Segur? Toca de nou' : 'Envia ordres noves a tothom'}</button></form></div>`;
+  const o = A.orders || {}, lib = orderLib(), figs = A.players.filter(p => p.figure);
+  if (!orderPick) orderPick = LS.get('orderPick', {});
+  const ed = (i, t) => `<form class="row" data-form="olib" data-i="${i ?? ''}" style="margin:6px 0"><input name="t" maxlength="200" required value="${esc(t || '')}" placeholder="Ex.: Digues «mare meva» tres vegades" style="flex:1" aria-label="Ordre"><button class="btn sm">Desa</button><button type="button" class="btn sm ghost" data-act="olib-cancel">✕</button></form>`;
+  const opts = f => [...new Set([...lib, ...(orderPick[f] ? [orderPick[f]] : [])])];
+  return `<div class="card k" style="--k:${KIND.ordre.c}">${kindTag('ordre')}<h3>Ordres secretes</h3><p class="small muted">Envia-les quan vulguis, per exemple el dia abans d'una quedada. Qui ha triat cada figura també sabrà quina ordre té.</p>
+    ${o.batch ? `<p class="credits">Última tanda: ${o.done || 0} complertes · ${o.fail || 0} amb caca · ${(o.total || 0) - (o.done || 0) - (o.fail || 0)} pendents</p>` : ''}
+    <details ${orderEdit != null ? 'open' : ''}><summary class="small"><b>La teva llista d’ordres</b> (${lib.length}) · toca per editar-la</summary>
+      <ul class="olib">${lib.map((t, i) => orderEdit === i ? `<li>${ed(i, t)}</li>` : `<li><span>${esc(t)}</span><span class="qbtns"><button class="btn sm ghost" data-act="olib-edit" data-i="${i}">Edita</button><button class="btn sm ghost" data-act="olib-del" data-i="${i}">${armed === 'odel' + i ? 'Segur?' : 'Esborra'}</button></span></li>`).join('')}</ul>
+      ${orderEdit === 'new' ? ed(null, '') : '<button class="btn sm ghost" data-act="olib-add">+ Afegeix una ordre</button>'}</details>
+    <h4 style="margin:14px 0 6px">Quina ordre té cada figura?</h4>
+    <p class="small muted">Pots repetir la mateixa ordre en més d’una figura per despistar. Si en deixes una sense ordre, aquesta vegada no en rebrà.</p>
+    <ul class="opick">${figs.map(p => `<li>${img(p.figure, 'av')}<div><b class="small">${esc(fig(p.figure).name)}</b>
+      <select data-pick="${p.figure}" aria-label="Ordre per ${esc(fig(p.figure).name)}"><option value="">— Cap ordre —</option>${opts(p.figure).map(t => `<option value="${esc(t)}" ${orderPick[p.figure] === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div></li>`).join('')}</ul>
+    <div class="row" style="margin-top:10px"><button class="btn sm ghost" data-act="orand">🎲 Omple a l’atzar</button><button class="btn sm ghost" data-act="oclear">Buida</button></div>
+    <button class="btn wide" data-act="osend" style="margin-top:10px">${armed === 'osend' ? `Segur? S’enviaran ${figs.filter(p => orderPick[p.figure]).length} ordres` : 'Envia les ordres'}</button></div>`;
 }
 function parseOpts(txt) {
   return String(txt || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => {
@@ -537,17 +578,15 @@ document.addEventListener('submit', async e => {
       case 'create': { const r = await api('pes_create', { p_name: 'El Pessebre dels Secrets', p_admin_name: v.you, p_date: null }); token = r.token; admin = r.admin_token; LS.set('token', token); LS.set('admin', admin); LS.del('invite'); if (NOU) history.replaceState(null, '', location.pathname); FLAGS.forEach(k => LS.del(k)); view = 'tutorial'; step = 0; await load(true); break; }
       case 'wish': { const w = { size: v.size || '', shoe: (v.shoe || '').trim(), color: v.color || '', likes: fd.getAll('likes'), want: (v.want || '').trim(), no: (v.no || '').trim() }; wishEdit = false; await act('pes_wish', { p_token: token, p_wish: JSON.stringify(w) }, 'Carta desada!'); break; }
       case 'ask': await act('pes_ask', { p_token: token, p_q: v.q }, 'Pregunta enviada.'); break;
-      case 'say': await act('pes_ally_say', { p_token: token, p_id: +f.dataset.id, p_body: v.body }); break;
+      case 'allymsg': { const [, nf, np] = ALLY_MSG[v.kind]; await act('pes_ally_msg', { p_token: token, p_kind: v.kind, p_figure: nf ? v.f : null, p_person: np ? v.p : null }); break; }
       case 'radiotxt': await sendAnswer(+f.dataset.q, 'tts:' + v.t.trim()); break;
       case 'anstxt': await sendAnswer(+f.dataset.q, v.t.trim()); break;
       case 'qsave': {
         const r = await act('pes_admin_q_save', { p_admin: admin, p_id: f.dataset.id ? +f.dataset.id : null, p_kind: v.kind, p_q: v.q, p_opts: v.kind === 'opcions' ? parseOpts(v.opts) : null }, 'Pregunta desada.');
         if (r !== false) { qedit = null; render(); } break;
       }
-      case 'orders': {
-        LS.set('orderList', v.list);
-        if (arm('orders')) await act('pes_admin_orders', { p_admin: admin, p_list: v.list.split('\n') }, 'Ordres enviades!'); break;
-      }
+      case 'rlib': { const lib = rescatLib(), t = v.t.trim(); if (f.dataset.i === '') lib.push(t); else lib[+f.dataset.i] = t; LS.set('rescatLib', lib); rescatEdit = null; render(); break; }
+      case 'olib': { const lib = orderLib(), t = v.t.trim(); if (f.dataset.i === '') lib.push(t); else { const old = lib[+f.dataset.i]; lib[+f.dataset.i] = t; Object.keys(orderPick).forEach(k => { if (orderPick[k] === old) orderPick[k] = t; }); LS.set('orderPick', orderPick); } LS.set('orderLib', lib); orderEdit = null; render(); break; }
       case 'story': { const r = await act('pes_admin_story_save', { p_admin: admin, p_id: f.dataset.id ? +f.dataset.id : null, p_text: v.t }, 'Capítol desat.'); if (r !== false) { storyEdit = null; render(); } break; }
       case 'req-no': await act('pes_admin_ask_answer', { p_admin: admin, p_id: +f.dataset.id, p_accept: false, p_reply: (v.own || '').trim() || v.pick }, 'El Caganer ha dit que no.'); break;
       case 'date': await act('pes_admin_date', { p_admin: admin, p_date: v.d || null }, 'Data desada.'); break;
@@ -556,6 +595,9 @@ document.addEventListener('submit', async e => {
 });
 document.addEventListener('change', async e => {
   const t = e.target;
+  if (t.name === 'kind' && t.closest('[data-form="allymsg"]')) { allyKind = t.value; render(); return; }
+  if (t.dataset.rescat) { t.blur(); act('pes_admin_q_rescat', { p_admin: admin, p_id: +t.dataset.rescat, p_text: t.value }, t.value ? 'Repte triat.' : 'Repte a l’atzar.'); return; }
+  if (t.dataset.pick) { orderPick[t.dataset.pick] = t.value; if (!t.value) delete orderPick[t.dataset.pick]; LS.set('orderPick', orderPick); t.blur(); return; }
   if (t.dataset.act === 'guess' && t.value) act('pes_guess', { p_token: token, p_player: t.value }, 'Aposta guardada.');
   if (t.dataset.act === 'rescue' && t.files?.[0]) { try { const url = await photoDataUrl(t.files[0]); await act('pes_rescue', { p_token: token, p_photo: url }, 'Foto enviada! Ara vota el grup.'); } catch { toast('No s’ha pogut llegir la foto.'); } }
 });
@@ -622,6 +664,17 @@ document.addEventListener('click', async e => {
     case 'story-cancel': storyEdit = null; render(); break;
     case 'story-del': if (arm('sdel' + id)) act('pes_admin_story_del', { p_admin: admin, p_id: +id }, 'Capítol esborrat.'); break;
     case 'story-tell': if (arm('story' + id)) act('pes_admin_story_tell', { p_admin: admin, p_id: +id }, 'El Caganer ho explica a tothom!'); break;
+    case 'rlib-add': rescatEdit = 'new'; render(); break;
+    case 'rlib-edit': rescatEdit = +t.dataset.i; render(); break;
+    case 'rlib-cancel': rescatEdit = null; render(); break;
+    case 'rlib-del': if (arm('rdel' + t.dataset.i)) { const lib = rescatLib(); lib.splice(+t.dataset.i, 1); LS.set('rescatLib', lib); render(); } break;
+    case 'olib-add': orderEdit = 'new'; render(); break;
+    case 'olib-edit': orderEdit = +t.dataset.i; render(); break;
+    case 'olib-cancel': orderEdit = null; render(); break;
+    case 'olib-del': if (arm('odel' + t.dataset.i)) { const lib = orderLib(); lib.splice(+t.dataset.i, 1); LS.set('orderLib', lib); render(); } break;
+    case 'orand': { const lib = orderLib(); let bag = []; A.players.filter(p => p.figure).forEach(p => { if (!bag.length) bag = [...lib].sort(() => Math.random() - 0.5); orderPick[p.figure] = bag.pop(); }); LS.set('orderPick', orderPick); render(); break; }
+    case 'oclear': orderPick = {}; LS.set('orderPick', orderPick); render(); break;
+    case 'osend': if (arm('osend')) { const r = await act('pes_admin_orders_assign', { p_admin: admin, p_assign: orderPick }, 'Ordres enviades! Cadascú veu només la seva.'); if (r !== false) { orderPick = {}; LS.set('orderPick', orderPick); render(); } } break;
     case 'avisos-open': view = 'avisos'; sheet = null; render(); scrollTo(0, 0); checkPush(); break;
     case 'avisos-close': view = null; render(); scrollTo(0, 0); break;
     case 'notif': act('pes_notif_set', { p_token: token, p_key: t.dataset.k, p_on: !!t.dataset.on }); break;
