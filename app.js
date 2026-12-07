@@ -717,7 +717,18 @@ async function enablePush() {
 
 // ---------- engegada ----------
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
-if (!SIM && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!SIM && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    // en tornar a l'app, mira si hi ha versió nova; si n'hi ha, recarrega quan no estiguis escrivint
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+  let reloaded = !navigator.serviceWorker.controller; // la primera vegada no cal recarregar
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloaded) return; reloaded = true;
+    const go = () => { const a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return setTimeout(go, 3000); location.reload(); };
+    go();
+  });
+}
 if (SIM) { SIM.subscribe(() => load()); window.addEventListener('message', e => { if (e.data === 'reset') { FLAGS.forEach(k => LS.del(k)); view = 'tutorial'; step = 0; tab = 'pessebre'; sheet = null; putKind = null; recUrl = null; load(true); } }); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 setInterval(() => { if (!document.hidden) load(); }, SIM ? 3000 : 10000);

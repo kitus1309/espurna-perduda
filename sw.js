@@ -1,4 +1,4 @@
-const CACHE = 'pessebre-v30';
+const CACHE = 'pessebre-v31';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'story.js', 'audio.js', 'icon-192.png', 'manifest.webmanifest'];
 // els dibuixos no canvien mai: es guarden al mòbil i no es tornen a baixar (així no parpellegen)
 const FIGS = ['caganer', 'caganer-riu', 'caganer-radio', 'caganer-tron', 'pastor', 'bugadera', 'angel', 'castanyera', 'pescador', 'melcior', 'bou', 'mula', 'filadora', 'dimoni', 'llenyataire', 'pastora', 'forner', 'patge', 'ovella', 'porro', 'ous', 'music', 'tio', 'gall'].map(f => `fig/${f}.webp`);
@@ -11,7 +11,8 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   if (u.pathname.includes('/fig/')) { e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(n => { const c = n.clone(); caches.open(CACHE).then(cc => cc.put(e.request, c)); return n; }))); return; }
-  e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(CACHE).then(cc => cc.put(e.request, c)); return r; })
+  // no-cache: pregunta sempre al servidor si hi ha versió nova (si no, l'iPhone fa servir còpies de fins a 10 min)
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { const c = r.clone(); caches.open(CACHE).then(cc => cc.put(e.request, c)); return r; })
     .catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
 
