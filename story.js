@@ -67,6 +67,9 @@ export const HISTORIA = [
   'Demà s’acaba el misteri. Prepareu els regals, que el pessebre està a punt de girar-se.',
 ];
 
+// Epíleg: el que diu el Caganer quan es gira el pessebre (el dia del sopar)
+export const FINAL = 'Doncs ja està: el pessebre s’ha girat i tots els secrets són a la vista. Jo torno al meu racó, com cada any… però aquest Nadal m’ho he passat de por. Bon profit, bons regals i compte on trepitgeu. Mua-ha-ha!';
+
 // Quan algú demana fer una pregunta personal i l'organitzador diu que no, el Caganer contesta així
 export const CAGANER_NO = [
   'Ara no, que estic ocupat fent les meves coses.',

@@ -1,4 +1,4 @@
-import { FIGURES, fig, figl, TUTORIAL, FEATURES, CAGANER_NO, HISTORIA, ORDRES, PUTADES, WISH } from './story.js';
+import { FIGURES, fig, figl, TUTORIAL, FEATURES, CAGANER_NO, HISTORIA, FINAL, ORDRES, PUTADES, WISH } from './story.js';
 import { startRec, stopRec, recording, distort, play, photoDataUrl } from './audio.js';
 
 const SB = 'https://qzzgtmmvtqctpqhirqqv.supabase.co';
@@ -383,7 +383,7 @@ function aliats() {
   ${live ? `<div class="minigrid">${S.figures.filter(f => !f.mine && !taken.has(f.figure)).map(f => `<button class="mini-f" data-act="ally" data-fig="${esc(f.figure)}">${img(f.figure)}<span>${esc(fig(f.figure).name)}</span></button>`).join('')}</div><p class="small muted">Toca una figura per proposar-li aliança.</p>` : ''}`;
 }
 function revealHTML() {
-  return `${caganer('caganer-tron', '<b>El pessebre es gira!</b> Mireu qui s’amagava darrere cada figura.')}
+  return `${caganer('caganer-tron', `<b>El pessebre es gira!</b> Mireu qui s’amagava darrere cada figura.<br><br>${esc(FINAL)}`, 'historia')}
   <div class="grid">${S.reveal.map((r, i) => `<div class="fcard flip" style="animation-delay:${0.3 + i * 0.6}s"><div class="fstage">${img(r.figure)}</div><span class="fname">${esc(fig(r.figure).name)}</span><span class="who-is">${esc(r.name)}</span><span class="small muted">regal de ${esc(r.santa || '?')}${r.guessed ? ' · ho va endevinar!' : ''}</span></div>`).join('')}</div>
 `;
 }

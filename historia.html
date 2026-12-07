@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La història · El Pessebre dels Secrets</title>
+<link href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style id="desk">
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#e9e3d6;color:#2a2140;font:15px/1.45 Nunito,system-ui,sans-serif}
+header{background:#14213f;color:#fff;padding:12px 18px}
+header h1{font:800 22px Grandstander,sans-serif;margin:0;color:#ffc861}
+header p{margin:4px 0 0;font-size:14px;color:#d8dcef}
+.wrap{display:flex;gap:28px;justify-content:center;align-items:flex-start;padding:18px;flex-wrap:wrap}
+.side{width:min(460px,100%);display:flex;flex-direction:column;gap:14px}
+.box{background:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 2px 10px #0001}
+.box h2{font:800 18px Grandstander;margin:0 0 8px}
+.box p{margin:0 0 8px;font-size:14px;color:#5a4e60}
+button{min-height:38px;padding:6px 14px;border-radius:99px;border:0;font:800 14px Nunito;cursor:pointer;background:#ffc861;color:#2a2140}
+button.g{background:transparent;border:1.5px solid #2a214055}
+button:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ch{border-top:1px solid #eee;padding:10px 0;display:grid;grid-template-columns:28px 1fr;gap:8px}
+.ch:first-of-type{border-top:0}
+.ch .n{font:800 18px Grandstander;color:#c79a63}
+.ch textarea{width:100%;font:14px/1.4 Nunito;border:1px solid #ddd;border-radius:10px;padding:8px;resize:vertical}
+.ch.told textarea{background:#f6f1e6;color:#7a6a5a}
+.ch .row{margin-top:6px}
+.tag{font-size:12px;font-weight:800;color:#2a9d4a}
+.phone{position:sticky;top:12px;width:min(390px,92vw);height:min(780px,86vh);border-radius:44px;background:#111;padding:12px;box-shadow:0 20px 50px #0005}
+.phone iframe{width:100%;height:100%;border:0;border-radius:34px;background:#14213f}
+</style>
+</head>
+<body>
+<script type="module">
+import { HISTORIA, FINAL, TUTORIAL } from './story.js';
+const PHONE = new URLSearchParams(location.search).has('phone');
+
+if (!PHONE) {
+  // ---------- l'ordinador: controls + mòbil ----------
+  const story = HISTORIA.map(text => ({ text, told: false }));
+  let mode = 'tut', step = 0;
+  document.body.insertAdjacentHTML('afterbegin', `<header><h1>📜 La història del Caganer</h1><p>Mira com la veuran els jugadors al mòbil: el començament, cada capítol que expliques tu i el final. Pots canviar els textos per provar-los (aquí no es desa res).</p></header>
+  <div class="wrap"><div class="side">
+    <div class="box"><h2>1 · El començament</h2><p>El que veu cadascú quan entra per primer cop (el tutorial).</p><div class="row"><button id="tut">Mira el començament</button></div></div>
+    <div class="box"><h2>2 · Els capítols</h2><p>Durant el joc, des d’«Organitza», tu decideixes quan s’explica cada capítol. Surt a les notícies del Caganer i arriba un avís a tothom.</p><div id="chs"></div>
+      <div class="row" style="margin-top:8px"><button class="g" id="add">+ Afegeix un capítol</button><button id="next">Explica el següent</button><button class="g" id="reset">Torna a començar</button></div></div>
+    <div class="box"><h2>3 · El final</h2><p>Quan, al sopar, prems «Gira el pessebre!».</p><textarea id="final" rows="4" style="width:100%;font:14px/1.4 Nunito;border:1px solid #ddd;border-radius:10px;padding:8px"></textarea><div class="row" style="margin-top:6px"><button id="fin">Gira el pessebre</button></div></div>
+  </div><div class="phone"><iframe id="ph" src="historia.html?phone" title="Mòbil"></iframe></div></div>`);
+  const $ = s => document.querySelector(s), ph = $('#ph');
+  $('#final').value = FINAL;
+  const send = extra => ph.contentWindow.postMessage({ mode, step, story, final: $('#final').value, ...extra }, '*');
+  const drawList = () => {
+    $('#chs').innerHTML = story.map((s, i) => `<div class="ch ${s.told ? 'told' : ''}"><span class="n">${i + 1}</span><div><textarea data-i="${i}" rows="3" ${s.told ? 'readonly' : ''}>${s.text.replace(/</g, '&lt;')}</textarea>
+      <div class="row">${s.told ? '<span class="tag">✅ Ja explicat</span>' : `<button data-tell="${i}">Explica-ho ara</button><button class="g" data-del="${i}">Esborra</button>`}</div></div></div>`).join('');
+    $('#next').disabled = story.every(s => s.told);
+  };
+  const tell = i => { if (!story[i].text.trim()) { document.querySelector(`[data-i="${i}"]`).focus(); return; } story[i].told = Date.now(); mode = 'feed'; drawList(); send({ notify: story[i].text }); };
+  document.addEventListener('input', e => { if (e.target.dataset.i) story[+e.target.dataset.i].text = e.target.value; });
+  document.addEventListener('click', e => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.tell) tell(+t.dataset.tell);
+    else if (t.dataset.del) { story.splice(+t.dataset.del, 1); drawList(); send(); }
+    else if (t.id === 'add') { story.push({ text: '', told: false }); drawList(); const ta = [...document.querySelectorAll('#chs textarea')].at(-1); ta.placeholder = 'Escriu aquí el teu capítol…'; ta.focus(); }
+    else if (t.id === 'next') { const i = story.findIndex(s => !s.told); if (i >= 0) tell(i); }
+    else if (t.id === 'reset') { story.forEach(s => { s.told = false; }); mode = 'feed'; drawList(); send(); }
+    else if (t.id === 'tut') { mode = 'tut'; step = 0; send(); }
+    else if (t.id === 'fin') { mode = 'final'; send({ notify: 'Mireu qui s’amagava darrere cada figura.', title: 'El pessebre es gira!' }); }
+  });
+  addEventListener('message', e => { if (e.data?.tutDone) { mode = 'feed'; send(); } });
+  ph.addEventListener('load', () => send());
+  drawList();
+} else {
+  // ---------- el mòbil: el mateix aspecte que l'app ----------
+  document.getElementById('desk').remove();
+  document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="style.css"><style>
+    .push{position:fixed;left:8px;right:8px;top:8px;z-index:50;background:#f4f4f6ee;color:#111;border-radius:18px;padding:10px 12px;display:grid;grid-template-columns:38px 1fr;gap:10px;box-shadow:0 8px 24px #0006;font:13px/1.35 -apple-system,system-ui,sans-serif;transform:translateY(-140%);transition:transform .45s}
+    .push.on{transform:none}.push img{width:38px;height:38px;border-radius:9px}.push b{display:block;font-size:14px}.push small{color:#666;float:right}
+    .push span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .new{animation:nw 1.2s}@keyframes nw{from{box-shadow:0 0 0 3px var(--k)}}</style>`);
+  document.body.insertAdjacentHTML('afterbegin', '<div class="push" id="push"></div><main id="app"></main>');
+  const app = document.getElementById('app'), esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const img = (id, cls = '') => `<img src="fig/${id}.webp" alt="" class="${cls}" width="400" height="400">`;
+  const tag = (e, l, who) => `<span class="kt">${e} ${l}${who ? ` · ${who}` : ''}</span>`;
+  const cag = (pose, html, color, label) => `<div class="cag">${img(pose)}<div class="bub ${color ? 'k' : ''}" ${color ? `style="--k:${color}"` : ''}>${label || ''}${html}</div></div>`;
+  let D = null, step = 0, last = 0;
+  const pics = { caganer: img('caganer', 'big'), figures: `<div class="row3">${['pastor', 'bugadera', 'mula'].map(i => img(i)).join('')}</div>`, gift: `<div class="row3">${img('castanyera')}<span class="qm">?</span>${img('angel')}</div>`, pistes: img('caganer-radio', 'big'), tron: img('caganer-tron', 'big') };
+  const render = () => {
+    if (D.mode === 'tut') {
+      const t = TUTORIAL[step], lastStep = step === TUTORIAL.length - 1;
+      app.innerHTML = `<section class="tut"><p class="small muted">Com es juga · ${step + 1} de ${TUTORIAL.length}</p><div class="tpic">${pics[t.pic]}</div><h2>${t.title}</h2><p class="lead">${t.text}</p>
+        <div class="dots">${TUTORIAL.map((_, i) => `<span class="${i === step ? 'on' : ''}"></span>`).join('')}</div>
+        <div class="row center">${step ? '<button class="btn ghost" data-a="back">Enrere</button>' : ''}<button class="btn" data-a="next">${lastStep ? 'Entesos!' : 'Següent'}</button></div></section>`;
+    } else if (D.mode === 'final') {
+      const people = [['dimoni', 'Anna'], ['pastor', 'Biel'], ['bugadera', 'Carla'], ['mula', 'Dani'], ['castanyera', 'Elna'], ['forner', 'Fèlix']];
+      app.innerHTML = `${cag('caganer-tron', `<b>El pessebre es gira!</b> Mireu qui s’amagava darrere cada figura.<br><br>${esc(D.final)}`, '#c79a63', tag('📜', 'La història', 'per a tothom'))}
+        <div class="grid">${people.map(([f, n], i) => `<div class="fcard flip" style="animation-delay:${0.3 + i * 0.6}s"><div class="fstage">${img(f)}</div><span class="who-is">${n}</span><span class="small muted">regal de ${people[(i + 1) % people.length][1]}</span></div>`).join('')}</div>`;
+    } else {
+      const told = D.story.filter(s => s.told).sort((a, b) => b.told - a.told);
+      app.innerHTML = `<div class="top"><span>El pessebre està en marxa</span><span>Sopar: 12 dies</span></div>
+        ${cag('caganer', 'Ja ho tens tot fet. Mentrestant, repassa les pistes de la teva figura i estigues atent al que passa aquí sota.')}
+        <div class="card"><h3>El Caganer informa</h3>
+        ${told.map((s, i) => `<div class="post k ${i === 0 && s.told === last ? 'new' : ''}" style="--k:#c79a63">${tag('📜', 'La història')}${esc(s.text)}</div>`).join('')}
+        <div class="post k" style="--k:#e5488a">${tag('✨', 'Novetat')}Comença el joc! Estigueu atents: el Caganer anirà fent preguntes.</div></div>
+        ${told.length ? '' : '<p class="small muted" style="text-align:center">Encara no has explicat cap capítol. Prem «Explica-ho ara» a l’esquerra.</p>'}`;
+    }
+  };
+  app.addEventListener('click', e => {
+    const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+    if (a === 'back') step--; else if (step < TUTORIAL.length - 1) step++; else { parent.postMessage({ tutDone: true }, '*'); return; }
+    render();
+  });
+  addEventListener('message', e => {
+    D = e.data; if (D.mode === 'tut' && D.step === 0) step = 0;
+    last = Math.max(0, ...D.story.map(s => s.told || 0));
+    render(); scrollTo(0, 0);
+    if (D.notify) { const p = document.getElementById('push'); p.innerHTML = `<img src="icon-192.png" alt=""><div><small>ara</small><b>${esc(D.title || 'El Caganer explica…')}</b><span>${esc(D.notify)}</span></div>`;
+      p.classList.remove('on'); void p.offsetWidth; p.classList.add('on'); clearTimeout(p.t); p.t = setTimeout(() => p.classList.remove('on'), 4000); }
+  });
+}
+</script>
+</body>
+</html>
