@@ -27,10 +27,11 @@ header button.g{background:transparent;color:#fff;border:1.5px solid #ffffff88}
   <h1>Simulació</h1>
   <span class="ph" id="phase">Sala d'espera</span>
   <button id="auto">Fes per ells el pas obligatori</button>
-  <button id="peek" class="g">Mostra els secrets</button><button id="reset" class="g">Torna a començar</button>
+  <button id="vote">Prova una votació</button><button id="peek" class="g">Mostra els secrets</button><button id="reset" class="g">Torna a començar</button>
   <a href="./" style="color:#fff">Surt</a>
 </header>
 <p class="help">Dos mòbils de la mateixa partida: a l'esquerra <b>l'Anna</b>, que organitza, i a la dreta <b>en Biel</b>. Les altres 4 persones (Carla, Dani, Elna i Fèlix) són robots que juguen sols. Els botons d'organitzador són al mòbil de l'Anna: a la sala d'espera, a baix de tot, i durant el joc a la pestanya ⚙️ Organitza.</p>
+<p id="msg" class="help" hidden style="background:#fff1d6;border-radius:12px;padding:10px 14px;font-weight:700"></p>
 <div class="phones">
   <div class="ph-wrap"><h2>El mòbil de l'Anna</h2><p>Organitzadora i jugadora</p><div class="phone"><iframe data-src="index.html?demo=0" title="Mòbil de l'Anna" allow="microphone"></iframe></div><div class="secret" id="s0"></div></div>
   <div class="ph-wrap"><h2>El mòbil d'en Biel</h2><p>Un jugador qualsevol</p><div class="phone"><iframe data-src="index.html?demo=1" title="Mòbil d'en Biel" allow="microphone"></iframe></div><div class="secret" id="s1"></div></div>
@@ -47,6 +48,8 @@ let peek = false;
 SIM.subscribe(upd); upd();
 document.querySelectorAll('iframe').forEach(f => f.src = f.dataset.src);
 $('peek').onclick = () => { peek = !peek; $('peek').textContent = peek ? 'Amaga els secrets' : 'Mostra els secrets'; upd(); };
+$('vote').onclick = () => { const e = SIM.demoBlock(1); if (e) alert2(e); else alert2('En Biel està bloquejat. Al seu mòbil (dreta), toca «Usa una foto de prova». Després vota al mòbil de l\u2019Anna (esquerra). Els robots també votaran, a poc a poc.'); };
+function alert2(t) { const m = $('msg'); m.textContent = t; m.hidden = false; clearTimeout(m._t); m._t = setTimeout(() => m.hidden = true, 12000); }
 $('auto').onclick = () => { SIM.auto(0); SIM.auto(1); };
 $('reset').onclick = () => { SIM.reset(); document.querySelectorAll('iframe').forEach(f => f.contentWindow.postMessage('reset', '*')); };
 </script>

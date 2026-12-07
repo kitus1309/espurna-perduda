@@ -89,8 +89,11 @@ export function createSim() {
   setInterval(() => {
     let ch = false;
     questions.filter(q => !q.a && byId(byId(q.asker)?.target)?.bot).forEach(q => { q.a = pick(['Sí', 'No', 'Potser']); ch = true; });
+    // els robots voten a poc a poc (un cada ~8 s, després de 12 s) perquè es vegi la votació
     attacks.filter(a => a.kind === 'bloqueig' && a.status === 'active' && a.photo).forEach(a => {
-      P.filter(p => p.bot && p.id !== a.target && !votes.some(v => v.attack === a.id && v.player === p.id)).slice(0, 1).forEach(p => { doVote(p, a.id, true); ch = true; });
+      a.ph0 ||= Date.now(); const age = Date.now() - a.ph0;
+      if (age < 12000 || Date.now() - (a.lastBot || 0) < 8000) return;
+      P.filter(p => p.bot && p.id !== a.target && !votes.some(v => v.attack === a.id && v.player === p.id)).slice(0, 1).forEach(p => { a.lastBot = Date.now(); doVote(p, a.id, Math.random() > 0.15); ch = true; });
     });
     // robots bloquejats envien la foto del repte
     attacks.filter(a => a.kind === 'bloqueig' && a.status === 'active' && !a.photo && byId(a.target).bot && Date.now() - (a.t0 ||= Date.now()) > 6000).forEach(a => {
@@ -124,14 +127,14 @@ export function createSim() {
     const a = { id: ++seq, round: g.round, from: me.id, target: t.id, kind, text: kind === 'rumor' ? text.trim().slice(0, 140) : kind === 'bloqueig' ? pick(RESCATS) : null, photo: null, status: kind === 'bloqueig' ? 'active' : 'resolved' };
     attacks.push(a); th.used = true;
     if (kind === 'caca') t.poop_until = Date.now() + 864e5;
-    say(`El Caganer ha atacat ${figl(t.figure)}: ${{ bloqueig: 'bloquejat fins que superi un repte!', rumor: `diuen que… «${a.text}»`, esquirol: 'veu d’esquirol aquesta ronda.', caca: 'caca al cap durant 24 hores.' }[kind]}`, a.id);
+    say(`El Caganer ha atacat ${figl(t.figure)}: ${{ bloqueig: 'bloqueig fins que superi un repte!', rumor: `diuen que… «${a.text}»`, esquirol: 'veu d’esquirol aquesta ronda.', caca: 'caca al cap durant 24 hores.' }[kind]}`, a.id);
   }
   function doVote(me, aid, yes) {
     const a = attacks.find(x => x.id === aid && x.status === 'active' && x.photo);
     if (!a || a.target === me.id) fail('NO_PERMIS');
     votes = votes.filter(v => !(v.attack === aid && v.player === me.id)); votes.push({ attack: aid, player: me.id, yes });
     const n = P.length - 1, y = votes.filter(v => v.attack === aid && v.yes).length, no = votes.filter(v => v.attack === aid && !v.yes).length;
-    if (y * 2 > n) { a.status = 'resolved'; say(`${fig(byId(a.target).figure).name} ha estat alliberat per votació popular!`); }
+    if (y * 2 > n) { a.status = 'resolved'; say(`${fig(byId(a.target).figure).name} queda lliure per votació popular!`); }
     else if (no * 2 >= n) { a.photo = null; votes = votes.filter(v => v.attack !== aid); say(`El grup ha rebutjat la foto de ${figl(byId(a.target).figure)}. A repetir!`); }
   }
 
@@ -179,7 +182,7 @@ export function createSim() {
       if (q.kind === 'opcions' && !q.opts.some(o => o.t === a.p_answer)) fail('NO_PERMIS');
       if (answers.some(x => x.player === me.id && x.qdef === q.id)) fail('JA_RESPOST'); return { throne: doAnswer(me, q.id, a.p_answer) }; },
     pes_putada: a => doPutada(byTok(a.p_token), a.p_kind, a.p_figure, a.p_text),
-    pes_rescue: a => { const me = byTok(a.p_token); const at = [...attacks].reverse().find(x => x.target === me.id && x.kind === 'bloqueig' && x.status === 'active') || fail('NO_PERMIS'); at.photo = a.p_photo; votes = votes.filter(v => v.attack !== at.id); say(`${fig(me.figure).name} ha enviat la foto del repte. Voteu si l’allibereu!`, at.id); },
+    pes_rescue: a => { const me = byTok(a.p_token); const at = [...attacks].reverse().find(x => x.target === me.id && x.kind === 'bloqueig' && x.status === 'active') || fail('NO_PERMIS'); at.photo = a.p_photo; at.ph0 = Date.now(); at.lastBot = 0; votes = votes.filter(v => v.attack !== at.id); say(`${fig(me.figure).name} ha enviat la foto del repte. Voteu si l’allibereu!`, at.id); },
     pes_vote: a => doVote(byTok(a.p_token), a.p_attack, a.p_yes),
     pes_order_done: a => { const me = byTok(a.p_token); const o = orders.filter(o => o.player === me.id).sort((x, y) => y.batch - x.batch)[0] || fail('NO_PERMIS'); if (o.done != null) fail('JA_RESPOST'); o.done = a.p_done; if (!a.p_done) { me.poop_until = Date.now() + 864e5; say(`${fig(me.figure).name} no ha complert l’ordre secreta. Caca al cap!`); } },
     pes_ask: a => { const me = byTok(a.p_token); if (g.round < 3) fail('ENCARA_NO'); if (blocked(me)) fail('BLOQUEJAT'); if (questions.some(q => q.asker === me.id && q.round === g.round)) fail('JA_PREGUNTAT'); const q = { id: ++seq, asker: me.id, round: g.round, q: a.p_q.trim(), a: null }; questions.push(q); },
@@ -251,6 +254,14 @@ export function createSim() {
       if (g.status === 'lobby' && !p.figure) { const free = FIGURES.find(f => f.id === p.prefer && !byFig(f.id)) || FIGURES.find(f => !byFig(f.id)); p.figure = free.id; }
       if (g.status === 'picking' && !p.target) { const free = freeFor(p); if (free.length) p.target = pick(free).id; }
       changed();
+    },
+    // per a la simulació: bloqueja la persona i perquè es vegi tot el procés de votació
+    demoBlock(i) {
+      if (g.status !== 'playing') return 'Primer obre la ronda 1.';
+      const p = P[i]; if (blocked(p)) return 'Ja està bloquejat.';
+      const from = P.find(x => x.bot);
+      const a = { id: ++seq, round: g.round, from: from.id, target: p.id, kind: 'bloqueig', text: pick(RESCATS), photo: null, status: 'active' };
+      attacks.push(a); say(`El Caganer ha atacat ${figl(p.figure)}: bloqueig fins que superi un repte!`, a.id); changed(); return null;
     },
     secret(i) { const t = byId(P[i].target); return t ? `${fig(t.figure).name} = ${t.name}` : '—'; },
     status: () => g.status, round: () => g.round,

@@ -207,7 +207,7 @@ function action() {
   const pend = S.toReply.find(q => !q.a);
   if (pend) return { pose: 'caganer-riu', html: `Algú que t'ha triat et pregunta: <b>«${esc(pend.q)}»</b><div class="chips">${['Sí', 'No', 'Potser'].map(a => `<button class="chip" data-act="reply" data-id="${pend.id}" data-a="${a}">${a}</button>`).join('')}</div>` };
   const vote = S.feed.find(f => f.vote && !f.vote.isMe && f.vote.mine == null);
-  if (vote) return { pose: 'caganer-riu', html: `<b>Votació!</b> ${esc(fig(vote.vote.figure).name)} vol que l'alliberin. Mira la foto aquí sota.` };
+  if (vote) return { pose: 'caganer-riu', html: voteUI(vote.vote) };
   if (me.order && me.order.done == null) return { pose: 'caganer', html: `<b>La teva ordre secreta</b> per a la propera quedada:<p class="order">${esc(me.order.text)}</p><span class="small">Després de la quedada, digues la veritat:</span><div class="chips"><button class="chip" data-act="order" data-done="1">L'he complerta</button><button class="chip" data-act="order" data-done="0">No l'he complerta 💩</button></div>` };
   if (unlocked('pregunta') && !S.investiga?.questions.some(q => q.round === r)) return { pose: 'caganer-riu', html: `Pots fer una pregunta de sí o no a <b>${esc(figl(me.targetFigure))}</b>.<br><button class="btn sm" data-tab="investiga">Pregunta-li</button>` };
   const inv = S.alliances.find(a => a.status === 'pending' && !a.mine);
@@ -232,15 +232,23 @@ function putadaUI() {
     <div class="minigrid">${S.figures.filter(f => !f.mine).map(f => `<button class="mini-f" data-act="victim" data-fig="${esc(f.figure)}">${img(f.figure)}<span>${esc(fig(f.figure).name)}</span></button>`).join('')}</div>
     <button class="btn sm ghost" data-act="put" data-k="">Enrere</button>`;
 }
+const votesNeeded = () => Math.floor((S.game.players - 1) / 2) + 1;
+function voteUI(v) {
+  return `<b>🗳️ Votació!</b> ${esc(fig(v.figure).name)} ha fet el repte per desbloquejar-se:<p class="order">${esc(v.rescat)}</p>
+    <img class="vphoto" src="${esc(v.photo)}" alt="Foto del repte">
+    <span class="small">La deixem lliure? Calen ${votesNeeded()} vots a favor. Ara: ${v.yes} sí · ${v.no} no</span>
+    <div class="chips"><button class="chip" data-act="vote" data-id="${v.attack}" data-y="1">👍 Sí, lliure</button><button class="chip" data-act="vote" data-id="${v.attack}" data-y="0">👎 Que ho repeteixi</button></div>`;
+}
 function rescueUI() {
-  const b = S.me.block;
-  return `<b>🔒 T'han bloquejat!</b> No pots jugar fins que el grup t'alliberi.<p class="order">Repte: ${esc(b?.rescat)}</p>
-    ${b?.photo ? '<span class="small">Foto enviada. Esperant que el grup voti…</span>' : `<label class="btn sm">📷 Envia la foto<input type="file" accept="image/*" data-act="rescue" hidden></label>`}`;
+  const b = S.me.block, mine = S.feed.find(f => f.vote?.isMe)?.vote;
+  return `<b>🔒 T'han bloquejat!</b> No pots jugar fins que el grup t'alliberi. Fes aquest repte i envia'n la foto:<p class="order">${esc(b?.rescat)}</p>
+    ${b?.photo ? `<span class="small">Foto enviada! El grup està votant: ${mine ? `${mine.yes} sí · ${mine.no} no (calen ${votesNeeded()} sí)` : 'esperant vots…'}</span>`
+      : `<div class="row"><label class="btn sm">📷 Fes la foto<input type="file" accept="image/*" capture="user" data-act="rescue" hidden></label>${SIM ? '<button class="btn sm ghost" data-act="demo-photo">Usa una foto de prova</button>' : ''}</div>`}`;
 }
 
 function feedHTML() {
   return S.feed.length ? `<div class="card"><h3>El Caganer informa</h3>${S.feed.slice(0, 20).map(f => `<div class="post">${esc(f.text)}${f.vote ? `<div class="vote"><img src="${esc(f.vote.photo)}" alt="Foto del repte"><span class="small">${esc(f.vote.rescat)}</span>
-      ${f.vote.isMe ? `<span class="small">Vots: ${f.vote.yes} sí · ${f.vote.no} no</span>` : `<div class="chips"><button class="chip ${f.vote.mine === true ? 'on' : ''}" data-act="vote" data-id="${f.vote.attack}" data-y="1">👍 Alliberat (${f.vote.yes})</button><button class="chip ${f.vote.mine === false ? 'on' : ''}" data-act="vote" data-id="${f.vote.attack}" data-y="0">👎 Que repeteixi (${f.vote.no})</button></div>`}</div>` : ''}</div>`).join('')}</div>` : '';
+      ${f.vote.isMe ? `<span class="small">Vots: ${f.vote.yes} sí · ${f.vote.no} no</span>` : `<div class="chips"><button class="chip ${f.vote.mine === true ? 'on' : ''}" data-act="vote" data-id="${f.vote.attack}" data-y="1">👍 Lliure (${f.vote.yes})</button><button class="chip ${f.vote.mine === false ? 'on' : ''}" data-act="vote" data-id="${f.vote.attack}" data-y="0">👎 Que repeteixi (${f.vote.no})</button></div>`}</div>` : ''}</div>`).join('')}</div>` : '';
 }
 
 function pessebre() {
@@ -465,6 +473,7 @@ document.addEventListener('click', async e => {
     case 'listen': { const src = await api('pes_audio', { p_token: token, p_figure: f, p_qdef: +t.dataset.q }).catch(() => null); play(src, !!t.dataset.sq); break; }
     case 'put': putKind = t.dataset.k || null; render(); break;
     case 'victim': { const txt = $('#rumor')?.value; await act('pes_putada', { p_token: token, p_kind: putKind, p_figure: f, p_text: txt || null }, 'Putada feta. Mua-ha-ha!'); putKind = null; render(); break; }
+    case 'demo-photo': act('pes_rescue', { p_token: token, p_photo: 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="280"><rect width="400" height="280" fill="#f3efe6"/><circle cx="200" cy="115" r="62" fill="#e8c4a0"/><circle cx="178" cy="100" r="7" fill="#333"/><circle cx="222" cy="100" r="7" fill="#333"/><path d="M128 135 q72 110 144 0 q-8 78 -72 88 q-64 -10 -72 -88z" fill="#fff"/><text x="200" y="265" font-size="18" text-anchor="middle" font-family="sans-serif">Barba d’escuma (foto de prova)</text></svg>'))) }, 'Foto enviada! Ara vota el grup.'); break;
     case 'vote': act('pes_vote', { p_token: token, p_attack: +id, p_yes: t.dataset.y === '1' }, 'Vot comptat.'); break;
     case 'order': act('pes_order_done', { p_token: token, p_done: t.dataset.done === '1' }, t.dataset.done === '1' ? 'Molt bé!' : 'Caca al cap! 💩'); break;
     case 'reply': act('pes_reply', { p_token: token, p_qid: +id, p_answer: t.dataset.a }, 'Resposta enviada.'); break;
