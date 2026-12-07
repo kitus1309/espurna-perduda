@@ -93,7 +93,7 @@ const caganer = (pose, html) => `<div class="cag">${img(pose)}<div class="bub">$
 // ---------- pestanyes ----------
 function tabs() {
   if (!S || !['playing', 'confirmed', 'revealed'].includes(S.game.status)) return [];
-  const t = [['pessebre', 'Pessebre', '⛪']];
+  const t = [['pessebre', 'El Caganer', '📣']];
   if (S.me.targetFigure) t.push(['investiga', 'Investiga', '🔍']);
   t.push(['jo', 'La meva figura', '🙋']);
   if (unlocked('aliats') || S.alliances.length) t.push(['aliats', 'Aliats', '🤝']);
@@ -214,7 +214,7 @@ function action() {
   if (inv) return { pose: 'caganer-riu', html: `<b>${esc(fig(inv.other).name)}</b> vol ser el teu aliat.<br><button class="btn sm" data-tab="aliats">Mira-ho</button>` };
   if (unlocked('carta') && !me.wish) return { pose: 'caganer', html: `Omple la teva <b>carta de desitjos</b>. La veurà qui et regala quan sàpiga que ets tu.<br><button class="btn sm" data-tab="jo">Omple-la</button>` };
   if (unlocked('aposta') && !me.guess) return { pose: 'caganer-riu', html: `Últim pas: <b>qui s'amaga darrere ${esc(figl(me.targetFigure))}?</b><br><button class="btn sm" data-tab="investiga">Fes l'aposta</button>` };
-  return { pose: 'caganer', html: `Ja ho tens tot fet. Mentrestant, <b>espia el pessebre</b>: toca qualsevol figura per veure les seves pistes.` };
+  return { pose: 'caganer', html: `Ja ho tens tot fet. Mentrestant, repassa les <b>pistes de la teva figura</b> i estigues atent al que passa aquí sota.` };
 }
 function questionUI(Q, left) {
   const head = `<span class="small">${Q.kind === 'veu' ? 'Ràdio Caganer · la teva veu sortirà distorsionada' : Q.kind === 'opcions' ? 'Vesteix la teva figura' : 'Pregunta del Caganer'}${left > 1 ? ` · en queden ${left}` : ''}</span><p class="bigq">${esc(Q.q)}</p>`;
@@ -239,7 +239,7 @@ function rescueUI() {
 }
 
 function feedHTML() {
-  return S.feed.length ? `<div class="card"><h3>El Caganer informa</h3>${S.feed.slice(0, 12).map(f => `<div class="post">${esc(f.text)}${f.vote ? `<div class="vote"><img src="${esc(f.vote.photo)}" alt="Foto del repte"><span class="small">${esc(f.vote.rescat)}</span>
+  return S.feed.length ? `<div class="card"><h3>El Caganer informa</h3>${S.feed.slice(0, 20).map(f => `<div class="post">${esc(f.text)}${f.vote ? `<div class="vote"><img src="${esc(f.vote.photo)}" alt="Foto del repte"><span class="small">${esc(f.vote.rescat)}</span>
       ${f.vote.isMe ? `<span class="small">Vots: ${f.vote.yes} sí · ${f.vote.no} no</span>` : `<div class="chips"><button class="chip ${f.vote.mine === true ? 'on' : ''}" data-act="vote" data-id="${f.vote.attack}" data-y="1">👍 Alliberat (${f.vote.yes})</button><button class="chip ${f.vote.mine === false ? 'on' : ''}" data-act="vote" data-id="${f.vote.attack}" data-y="0">👎 Que repeteixi (${f.vote.no})</button></div>`}</div>` : ''}</div>`).join('')}</div>` : '';
 }
 
@@ -249,9 +249,11 @@ function pessebre() {
   const a = action(), d = daysLeft();
   return `<div class="top"><span>${g.status === 'playing' ? `Ronda ${g.round} de 6 · ${esc(ROUNDS[g.round].title)}` : 'Setmana de comprar regals'}</span>${d != null && d >= 0 ? `<span>Sopar: ${d === 0 ? 'avui!' : `${d} dies`}</span>` : ''}</div>
   ${a ? caganer(a.pose, a.html) : ''}
-  <h3 style="margin-top:18px">El pessebre</h3><p class="small muted">Només veus les pistes de la teva figura triada (i les de la teva). Toca-les per veure-les.</p>
-  <div class="grid">${S.figures.map(f => figCard(f, { btn: 'open', tag: f.mine ? 'Tu' : f.figure === S.me.targetFigure ? 'La teva' : '' })).join('')}</div>
-  ${feedHTML()}
+  <div class="duo">
+    <button class="duo-f" data-tab="investiga">${img(S.me.targetFigure)}<span><small>Fas el regal a</small><b>${esc(fig(S.me.targetFigure).name)}</b><small>Mira'n les pistes →</small></span></button>
+    <button class="duo-f" data-tab="jo">${img(S.me.figure)}<span><small>Tu ets</small><b>${esc(fig(S.me.figure).name)}</b><small>Com et veuen →</small></span></button>
+  </div>
+  ${feedHTML() || '<div class="card"><h3>El Caganer informa</h3><p class="small muted" style="margin:0">Encara no ha passat res. De moment…</p></div>'}
   <details class="card"><summary>Què es desbloqueja a cada ronda</summary><ul class="unlocks">${Object.values(UNLOCK_INFO).map(u => `<li class="${R() >= u.r ? 'on' : ''}"><span class="rn">R${u.r}</span><div><b>${esc(u.title)}</b><br><span class="small muted">${esc(u.text)}</span></div></li>`).join('')}</ul></details>
   <button class="btn ghost wide" data-act="tut-open">Com es juga?</button>
   ${setupCard()}`;

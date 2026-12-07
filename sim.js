@@ -124,7 +124,7 @@ export function createSim() {
     const a = { id: ++seq, round: g.round, from: me.id, target: t.id, kind, text: kind === 'rumor' ? text.trim().slice(0, 140) : kind === 'bloqueig' ? pick(RESCATS) : null, photo: null, status: kind === 'bloqueig' ? 'active' : 'resolved' };
     attacks.push(a); th.used = true;
     if (kind === 'caca') t.poop_until = Date.now() + 864e5;
-    say(`El Caganer ha atacat ${figl(t.figure)}: ${{ bloqueig: 'bloquejat fins que superi un repte!', rumor: 'li ha escampat un rumor.', esquirol: 'veu d’esquirol aquesta ronda.', caca: 'caca al cap durant 24 hores.' }[kind]}`, a.id);
+    say(`El Caganer ha atacat ${figl(t.figure)}: ${{ bloqueig: 'bloquejat fins que superi un repte!', rumor: `diuen que… «${a.text}»`, esquirol: 'veu d’esquirol aquesta ronda.', caca: 'caca al cap durant 24 hores.' }[kind]}`, a.id);
   }
   function doVote(me, aid, yes) {
     const a = attacks.find(x => x.id === aid && x.status === 'active' && x.photo);
