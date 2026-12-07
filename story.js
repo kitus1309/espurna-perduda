@@ -16,6 +16,12 @@ export const FIGURES = [
   { id: 'pastora', name: 'La Pastora Influencer' },
   { id: 'forner', name: 'El Forner Enfarinat' },
   { id: 'patge', name: 'El Patge Adormit' },
+  { id: 'ovella', name: 'L’Ovella Negra' },
+  { id: 'porro', name: 'El Pagès del Porró' },
+  { id: 'ous', name: 'La Pagesa dels Ous Trencats' },
+  { id: 'music', name: 'El Músic Desafinat' },
+  { id: 'tio', name: 'El Tió Estrenyit' },
+  { id: 'gall', name: 'El Gall Afònic' },
 ];
 export const fig = id => FIGURES.find(f => f.id === id) || { id, name: id };
 export const figl = id => { const n = fig(id).name; return n[0].toLowerCase() + n.slice(1); }; // a mig frase: «el Pastor»

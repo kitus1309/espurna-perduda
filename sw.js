@@ -1,7 +1,7 @@
-const CACHE = 'pessebre-v28';
+const CACHE = 'pessebre-v29';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'story.js', 'audio.js', 'icon-192.png', 'manifest.webmanifest'];
 // els dibuixos no canvien mai: es guarden al mòbil i no es tornen a baixar (així no parpellegen)
-const FIGS = ['caganer', 'caganer-riu', 'caganer-radio', 'caganer-tron', 'pastor', 'bugadera', 'angel', 'castanyera', 'pescador', 'melcior', 'bou', 'mula', 'filadora', 'dimoni', 'llenyataire', 'pastora', 'forner', 'patge'].map(f => `fig/${f}.webp`);
+const FIGS = ['caganer', 'caganer-riu', 'caganer-radio', 'caganer-tron', 'pastor', 'bugadera', 'angel', 'castanyera', 'pescador', 'melcior', 'bou', 'mula', 'filadora', 'dimoni', 'llenyataire', 'pastora', 'forner', 'patge', 'ovella', 'porro', 'ous', 'music', 'tio', 'gall'].map(f => `fig/${f}.webp`);
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll([...SHELL, ...FIGS])).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
