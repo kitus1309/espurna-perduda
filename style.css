@@ -156,3 +156,8 @@ img{max-width:100%;height:auto}
 .allyform{display:grid;gap:8px;margin-top:10px}.allyform select{width:100%}.allyform .btn{justify-self:end}
 .rlabel{display:block;margin:6px 0;flex-basis:100%}.rlabel select{width:100%;margin-top:4px}
 .ntf-prev{display:flex;gap:10px;align-items:flex-start;background:#f5f7ff;color:#1b1b2b;border-radius:16px;padding:10px 12px;box-shadow:0 4px 14px #0004;font-size:14px;line-height:1.35}.ntf-prev img{border-radius:8px;flex:none}
+.asec{position:sticky;top:0;z-index:3;display:flex;gap:6px;overflow-x:auto;margin:0 -4px 12px;padding:8px 4px;background:var(--night)}
+.asec button{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;padding:6px 10px;border-radius:14px;border:1px solid var(--line);background:#ffffff0d;color:inherit;font:800 13px Nunito;cursor:pointer;position:relative}
+.asec button span{font-size:18px}.asec button[aria-current]{background:var(--gold);color:var(--ink);border-color:var(--gold)}
+.asec .badge{position:absolute;top:2px;right:4px;font-style:normal;background:var(--red);color:#fff;border-radius:99px;font-size:11px;padding:0 6px}
+.today .unlocks li{align-items:flex-start;opacity:1}

@@ -77,6 +77,8 @@ export function createSim() {
       doPutada(b, pick(['bloqueig', 'caca', 'rumor', 'esquirol']), v.figure, pick(['Diuen que plora amb els anuncis de torrons', 'Diuen que no es dutxa en vacances', 'Diuen que és fan secreta de Rosalía']));
     });
   }
+  // un robot demana fer una pregunta personal (perquè l'organitzador vegi com arriba)
+  function botRequest() { later(5000, () => { const b = P.find(p => p.bot); if (!b.askCredits && !askReqs.some(x => x.player === b.id && x.status === 'pending')) askReqs.push({ id: ++seq, player: b.id, status: 'pending', reply: null }); }); }
   function botsAsk() {
     P.filter(p => p.bot && p.askCredits > 0).forEach((b, i) => later(4000 + i * 1200, () => {
       if (b.askCredits < 1) return; b.askCredits--;
@@ -269,13 +271,13 @@ export function createSim() {
       const bots = P.filter(p => p.bot);
       if (a.p_key === 'aliats') makeAllies();
       if (a.p_key === 'aposta') bots.forEach(b => { b.guess = Math.random() < 0.6 ? b.target : pick(P.filter(x => x.id !== b.id)).id; });
-      if (a.p_key === 'pregunta') later(5000, () => { const b = bots[0]; if (!b.askCredits && !askReqs.some(x => x.player === b.id && x.status === 'pending')) askReqs.push({ id: ++seq, player: b.id, status: 'pending', reply: null }); });
+      if (a.p_key === 'pregunta') botRequest();
     },
     pes_admin_story_save: a => { if (!String(a.p_text || '').trim()) fail('BUIT'); if (a.p_id == null) story.push({ id: Math.max(499, ...story.map(s => s.id)) + 1, text: a.p_text.trim().slice(0, 600), unlock: a.p_unlock || null, told: false }); else { const s = story.find(x => x.id === a.p_id && !x.told) || fail('JA_EXPLICAT'); s.text = a.p_text.trim().slice(0, 600); s.unlock = a.p_unlock || null; } },
     pes_admin_story_del: a => { const s = story.find(x => x.id === a.p_id && !x.told) || fail('JA_EXPLICAT'); story = story.filter(x => x !== s); },
     pes_admin_story_tell: a => { if (g.status === 'revealed') fail('JA_ACABAT'); const s = story.find(x => x.id === a.p_id && !x.told) || fail('JA_EXPLICAT'); if (s.unlock && g.status !== 'playing') fail('ENCARA_NO'); s.told = Date.now(); say(s.text, null, 'historia');
-      if (s.unlock === 'ask') { P.forEach(p => { p.askCredits++; }); askReqs.filter(r => r.status === 'pending').forEach(r => { r.status = 'accepted'; }); }
-      else if (s.unlock) { const was = !!g.features[s.unlock]; g.features[s.unlock] = true; if (s.unlock === 'aliats' && !was) makeAllies(); } },
+      if (s.unlock === 'ask') { P.forEach(p => { p.askCredits++; }); askReqs.filter(r => r.status === 'pending').forEach(r => { r.status = 'accepted'; }); botsAsk(); }
+      else if (s.unlock) { const was = !!g.features[s.unlock]; g.features[s.unlock] = true; if (s.unlock === 'aliats' && !was) makeAllies(); if (s.unlock === 'pregunta' && !was) botRequest(); } },
     pes_admin_notify: a => { if (g.status === 'revealed') fail('JA_ACABAT'); const m = a.p_msgs || []; if (!m.length) fail('BUIT'); if (m.some(x => !P.some(p => p.id === x.p))) fail('NO_PERMIS'); if (m.some(x => !String(x.b || '').trim())) fail('BUIT'); if (a.p_feed) say(String(a.p_feed).slice(0, 600)); return { queued: m.length, reach: 0 }; },
     pes_admin_ask_all: () => {
       if (g.status !== 'playing') fail('ENCARA_NO');
@@ -345,7 +347,7 @@ export function createSim() {
     skipDay() { const open = attacks.filter(a => a.kind === 'bloqueig' && a.status === 'active' && a.photo); open.forEach(a => { a.photoAt -= DAY; a.ph0 -= DAY; }); closeVotes(); changed(); return open.length; },
     secret(i) { const t = byId(P[i].target); return t ? `${fig(t.figure).name} = ${t.name}` : '—'; },
     status: () => g.status,
-    figOf: i => P[i].figure, quiet(v) { quiet = !!v; },
+    figOf: i => P[i].figure, quiet(v) { quiet = !!v; }, targetIs: (i, j) => P[i].target === P[j].id,
     // per a les escenes: un robot proposa aliança a la persona i
     botPropose(i) { const b = P.find(x => x.bot && !alliances.some(a => [a.a, a.b].includes(x.id) && [a.a, a.b].includes(P[i].id))); if (!b) return; alliances.push({ id: ++seq, a: b.id, b: P[i].id, status: 'pending' }); changed(); },
   };

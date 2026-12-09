@@ -36,11 +36,11 @@ header button.sc{background:#ffffff22;color:#fff}
   <span class="ph" id="phase">Sala d'espera</span>
   <button id="auto">Fes per ells el pas obligatori</button>
   <button id="vote">Prova una votació</button><button id="day" class="g">Passen 24 hores</button><button id="peek" class="g">Mostra els secrets</button><button id="reset" class="g">Torna a començar</button>
-  <span class="ph">Escenes:</span><button class="sc" data-sc="aliats">🤝 Aliats</button><button class="sc" data-sc="tron">👑 El tron</button><button class="sc" data-sc="ordres">🕵️ Ordres secretes</button>
+  <span class="ph">Escenes:</span><button class="sc" data-sc="tot">🎬 Tot el joc</button><button class="sc" data-sc="preguntes">❓ Preguntes i pistes</button><button class="sc" data-sc="personal">🙋 Pregunta personal</button><button class="sc" data-sc="historia">📜 La història</button><button class="sc" data-sc="aliats">🤝 Aliats</button><button class="sc" data-sc="tron">👑 El tron</button><button class="sc" data-sc="ordres">🕵️ Ordres secretes</button>
   <a href="./" style="color:#fff">Surt</a>
 </header>
 <p class="help">Dos mòbils de la mateixa partida: a l'esquerra <b>l'Anna</b>, que organitza, i a la dreta <b>en Biel</b>. Les altres 4 persones (Carla, Dani, Elna i Fèlix) són robots que juguen sols. Els botons d'organitzador són al mòbil de l'Anna: a la sala d'espera, a baix de tot, i durant el joc a la pestanya ⚙️ Organitza.</p>
-<div id="scene" hidden><div class="sc-in"><div class="sc-top"><b id="sc-title"></b><span id="sc-n"></span><button class="g" id="sc-x">Tanca l’escena</button></div><p id="sc-text"></p><button id="sc-go">Comença ▶</button></div></div>
+<div id="scene" hidden><div class="sc-in"><div class="sc-top"><b id="sc-title"></b><span id="sc-n"></span><button class="g" id="sc-auto">⏸ Atura’t a cada pas</button><button class="g" id="sc-x">Tanca l’escena</button></div><p id="sc-text"></p><button id="sc-go">Comença ▶</button></div></div>
 <p id="msg" class="help" hidden style="background:#fff1d6;border-radius:12px;padding:10px 14px;font-weight:700"></p>
 <div class="phones">
   <div class="ph-wrap"><h2>El mòbil de l'Anna</h2><p>Organitzadora i jugadora</p><div class="phone"><iframe data-src="index.html?demo=0" title="Mòbil de l'Anna" allow="microphone"></iframe></div><div class="secret" id="s0"></div></div>
@@ -80,6 +80,16 @@ const tab = (i, t) => tap(i, `#tabs [data-tab="${t}"]`);
 const top = i => D(i).defaultView.scrollTo({ top: 0, behavior: 'smooth' });
 async function show(i, sel) { const e = await el(i, sel); e.scrollIntoView({ block: 'center', behavior: 'smooth' }); e.style.outline = '4px solid #2a9d4a'; e.style.outlineOffset = '2px'; setTimeout(() => { e.style.outline = ''; }, 6000); }
 async function typeIn(i, sel, text) { const e = await el(i, sel); e.scrollIntoView({ block: 'center' }); e.focus(); e.value = ''; for (const c of text) { e.value += c; await sl(35); } e.dispatchEvent(new Event('input', { bubbles: true })); }
+// «Organitza» té apartats: hi va i obre el que toca (i treu la pantalla de «a qui regales» si surt)
+async function adm(k) { D(0).querySelector('[data-act="conf-seen"]')?.click(); await sl(300); await tab(0, 'admin'); await tap(0, `[data-act="asec"][data-k="${k}"]`); }
+const tell = async id => { await adm('historia'); await tap(0, `[data-act="story-tell"][data-id="${id}"]`); await tap(0, `[data-act="story-tell"][data-id="${id}"]`); };
+const launchWhere = async re => { await adm('preguntes'); const f = d => [...d.querySelectorAll('.qrow')].find(r => re.test(r.textContent))?.querySelector('[data-act="qlaunch"]'); await tap(0, f); await tap(0, f); };
+const reqOf = i => `.req:has(img[src="fig/${SIM.figOf(i)}.webp"])`;
+async function bielAsks(q) {
+  await tab(1, 'investiga'); await typeIn(1, '[data-form="ask"] input', q); await tap(1, '[data-form="ask"] button');
+  if (SIM.targetIs(1, 0)) { await tab(0, 'pessebre'); top(0); await tap(0, '[data-act="reply"]'); } else await sl(3500);
+  await tab(1, 'investiga'); await show(1, '.qa');
+}
 // prepara una partida ja començada (fa tots els passos de l'inici)
 async function startGame() {
   SIM.quiet(false);
@@ -94,10 +104,54 @@ async function startGame() {
 }
 
 const SCENES = {
+  tot: { title: '🎬 Tot el joc, de principi a fi', steps: [
+    ['Cadascú entra amb l’enllaç, tria la seva figura i, quan hi són tots, en tria una altra <b>a cegues</b>: qui s’hi amagui és a qui farà el regal. Ho faig tot de cop.', startGame],
+    ['Comença el joc. L’Anna (organitza) va a «Organitza» → <b>📜 Història</b> i explica el primer capítol: els Reis porten la <b>carta de desitjos</b>, i s’engega sola.', async () => { await tell(501); await tab(1, 'pessebre'); top(1); }],
+    ['En Biel ho veu a les notícies i el Caganer li demana que ompli la carta (a <b>🙋 La meva figura</b>). La veurà qui li regala.', async () => { await tab(1, 'jo'); await show(1, '[data-form="wish"]'); }],
+    ['L’Anna llança una pregunta des de <b>🏠 Avui</b>. Arriba a tothom amb un avís. Ara els robots no responen: en Biel respon el primer i <b>guanya el tron</b>.', async () => { SIM.quiet(true); await adm('resum'); await tap(0, '[data-act="qlaunch"]'); await tap(0, '[data-act="qlaunch"]'); await tab(1, 'pessebre'); top(1); await tap(1, '[data-act="ans"]'); await sl(600); top(1); }],
+    ['Des del tron, en Biel fa una putada: <b>💩 caca al cap</b> a una figura. Ningú no sap qui ha estat.', async () => { await tap(1, '[data-act="put"][data-k="caca"]'); await tap(1, '[data-act="victim"]'); SIM.quiet(false); top(1); }],
+    ['Capítol de la <b>finestreta</b>: ara es poden demanar preguntes personals. En Biel en demana una, i a l’Anna li arriba la petició a <b>❓ Preguntes</b>. Li deixa fer.', async () => { await tell(503); await tab(1, 'investiga'); await tap(1, '[data-act="ask-req"]'); await adm('preguntes'); await tap(0, `${reqOf(1)} [data-act="req-yes"]`); }],
+    ['En Biel pregunta «Portes ulleres?». Qui s’hi amaga ho rep sense saber de qui és i contesta. La resposta queda apuntada a Investiga.', () => bielAsks('Portes ulleres?')],
+    ['Capítol del bou i la mula: a cadascú li toca un <b>aliat secret</b>, i veuen les pistes l’un de l’altre.', async () => { await tell(505); await tab(1, 'aliats'); top(1); }],
+    ['Capítol del Tió: s’obren les <b>apostes</b>. En Biel diu qui creu que s’amaga darrere la seva figura.', async () => { await tell(511); await tab(1, 'investiga'); const e = await el(1, 'select[data-act="guess"]'); e.scrollIntoView({ block: 'center', behavior: 'smooth' }); await sl(800); e.value = e.options[1].value; e.dispatchEvent(new Event('change', { bubbles: true })); await sl(800); }],
+    ['L’últim capítol avisa que demà es gira el pessebre a mitges.', async () => { await tell(515); await tab(1, 'pessebre'); top(1); }],
+    ['L’endemà, a <b>🏠 Avui</b>, l’Anna toca «Digues a cadascú a qui regala». A en Biel li surt <b>qui és la seva persona i la seva carta</b>. Setmana de comprar regals!', async () => { await adm('resum'); await tap(0, '[data-act="adm-confirm"]'); await tap(0, '[data-act="adm-confirm"]'); await sl(1200); top(1); }],
+    ['El dia del sopar, tots junts: <b>«Gira el pessebre!»</b>. Van sortint totes les figures amb qui s’hi amagava, a qui regalava cadascú i si ho havia endevinat. I el Caganer tanca la història. <i>Fi.</i>', async () => { D(1).querySelector('[data-act="conf-seen"]')?.click(); await adm('resum'); await tap(0, '[data-act="adm-reveal"]'); await tap(0, '[data-act="adm-reveal"]'); await sl(800); await tab(1, 'pessebre'); top(1); }],
+  ] },
+  preguntes: { title: '❓ Com es veuen les preguntes i les pistes', steps: [
+    ['Preparo una partida ja començada: 6 persones, cadascú amb la seva figura i la que ha triat a cegues.', startGame],
+    ['L’Anna va a «Organitza» → <b>🏠 Avui</b>: hi veu la pregunta següent i el capítol següent. Llança la pregunta (dos tocs, per seguretat).', async () => { await adm('resum'); await tap(0, '[data-act="qlaunch"]'); await tap(0, '[data-act="qlaunch"]'); }],
+    ['<b>🎨 Amb opcions:</b> a tothom li surt a la bombolla del Caganer. En Biel en tria una, i <b>el que tria es dibuixa a la seva figura</b>.', async () => { await tab(1, 'pessebre'); top(1); await tap(1, '[data-act="ans"]'); await tab(1, 'jo'); top(1); }],
+    ['L’Anna també juga i respon des del seu mòbil. Mentrestant, els robots van responent.', async () => { await tab(0, 'pessebre'); top(0); await tap(0, '[data-act="ans"]'); }],
+    ['<b>🎙️ Àudio:</b> l’Anna llança una pregunta de ràdio. Es grava fins a 15 s i la veu surt distorsionada. Si no pots gravar, ho escrius i el Caganer ho llegeix.', async () => { await launchWhere(/anècdota/); await tab(1, 'pessebre'); top(1); await tap(1, 'details:has([data-form="radiotxt"]) summary'); await typeIn(1, '[data-form="radiotxt"] input', 'Una vegada vaig acabar dormint a la banyera'); await tap(1, '[data-form="radiotxt"] button'); }],
+    ['<b>✍️ Escrita:</b> l’Anna n’agafa una del <b>📚 Banc de preguntes</b>, l’afegeix i la llança.', async () => { await adm('preguntes'); await tap(0, 'details[data-qbank] summary'); await tap(0, '[data-act="qbank-kind"][data-k="text"]'); await tap(0, '[data-act="qbank-add"]'); const f = d => [...d.querySelectorAll('[data-act="qlaunch"]')].at(-1); await tap(0, f); await tap(0, f); }],
+    ['En Biel la contesta escrivint.', async () => { await tab(1, 'pessebre'); top(1); await typeIn(1, '[data-form="anstxt"] input', 'El jersei de ren de la tieta'); await tap(1, '[data-form="anstxt"] button'); await sl(4000); }],
+    ['<b>Les pistes:</b> a <b>🔍 Investiga</b> en Biel veu la figura a qui regala <b>vestida amb el que ha triat</b>…', async () => { await tab(1, 'investiga'); await show(1, '.fcard'); }],
+    ['…i la llibreta amb totes les seves respostes. Les d’àudio s’escolten amb ▶. Només ho veu qui ha triat aquesta figura (i el seu aliat).', async () => { await show(1, '.notebook'); }],
+    ['A l’Anna, a <b>🏠 Avui</b>, li surt quanta gent ha contestat i qui falta, amb un botó per recordar-ho amb un avís. <i>Fi de l’escena.</i>', async () => { await adm('resum'); await show(0, '.today'); }],
+  ] },
+  personal: { title: '🙋 Com funciona la pregunta personal', steps: [
+    ['Preparo una partida ja començada.', startGame],
+    ['L’Anna explica el capítol de la <b>finestreta</b> (📜 Història). En explicar-lo, s’engeguen les preguntes personals.', () => tell(503)],
+    ['En Biel ho llegeix a les notícies. A <b>🔍 Investiga</b> li surt «Demana fer una pregunta» i el toca.', async () => { await tab(1, 'investiga'); await tap(1, '[data-act="ask-req"]'); }],
+    ['A l’Anna li arriba a <b>❓ Preguntes</b> (amb un globus vermell). Només veu <b>la figura</b> que ho demana, no qui és. També n’ha demanat una un robot.', async () => { await adm('preguntes'); await show(0, reqOf(1)); }],
+    ['A en Biel li diu que sí: «Deixa-li fer».', () => tap(0, `${reqOf(1)} [data-act="req-yes"]`)],
+    ['Al robot, en canvi, el Caganer li diu que no amb una excusa (n’hi ha una llista, o l’escrius tu).', () => tap(0, '.req [data-form="req-no"] button')],
+    ['En Biel escriu la pregunta (de sí o no). Qui s’hi amaga la rep <b>sense saber de qui és</b> i contesta Sí, No o Potser. Si és un robot, contesta sol.', () => bielAsks('Ets de Ribes de tota la vida?')],
+    ['També pots regalar-ne una a tothom de cop: el botó «Obre una pregunta per a tothom», o els capítols amb 🎁. A en Biel li surt que en té una de guardada, que no caduca. <i>Fi de l’escena.</i>', async () => { await adm('preguntes'); await tap(0, '[data-act="ask-all"]'); await tap(0, '[data-act="ask-all"]'); await tab(1, 'pessebre'); top(1); await show(1, '.bub'); }],
+  ] },
+  historia: { title: '📜 Com funciona la història', steps: [
+    ['Preparo una partida ja començada.', startGame],
+    ['A «Organitza» → <b>📜 Història</b> l’Anna té tots els capítols en ordre. Cada un diu què desbloqueja quan l’expliqui.', async () => { await adm('historia'); await show(0, '.qrow'); }],
+    ['Explica el capítol de la saca dels Reis. S’engega sola la <b>💌 carta de desitjos</b>.', () => tell(501)],
+    ['A tothom li arriba un avís i surt a les notícies. A en Biel, el Caganer li demana que ompli la carta.', async () => { await tab(1, 'pessebre'); top(1); await show(1, '.bub'); }],
+    ['Ara un capítol de <b>farciment</b>: el lladre del paper de vàter. No desbloqueja res, però la trama avança (i al final es resol).', async () => { await tell(502); await tab(1, 'pessebre'); await show(1, '.post'); }],
+    ['Al dia a dia, l’Anna ho té més fàcil a <b>🏠 Avui</b>: hi surt sempre el capítol següent amb el botó per explicar-lo. <i>Fi de l’escena.</i>', async () => { await adm('resum'); await show(0, '.today'); }],
+  ] },
   aliats: { title: '🤝 Com funcionen els aliats secrets', steps: [
     ['Preparo una partida ja començada.', startGame],
-    ['Perquè hi hagi pistes, <b>l’Anna</b> llança una pregunta i tothom la respon (els robots sols, en Biel i l’Anna a mà).', async () => { await tab(0, 'admin'); await tap(0, '[data-act="qlaunch"]'); await tap(0, '[data-act="qlaunch"]'); await tab(1, 'pessebre'); await tap(1, '[data-act="ans"]'); await tab(0, 'pessebre'); await tap(0, '[data-act="ans"]'); await sl(6000); }],
-    ['Ara l’Anna engega els <b>Aliats</b> a «Organitza». El Caganer fa parelles a l’atzar (si sou senars, un trio). Mai no et toca d’aliat qui et fa el regal ni a qui el fas.', async () => { await tab(0, 'admin'); await tap(0, '[data-act="feat"][data-k="aliats"]'); }],
+    ['Perquè hi hagi pistes, <b>l’Anna</b> llança una pregunta i tothom la respon (els robots sols, en Biel i l’Anna a mà).', async () => { await adm('resum'); await tap(0, '[data-act="qlaunch"]'); await tap(0, '[data-act="qlaunch"]'); await tab(1, 'pessebre'); await tap(1, '[data-act="ans"]'); await tab(0, 'pessebre'); await tap(0, '[data-act="ans"]'); await sl(6000); }],
+    ['Ara l’Anna engega els <b>Aliats</b> a «Organitza». El Caganer fa parelles a l’atzar (si sou senars, un trio). Mai no et toca d’aliat qui et fa el regal ni a qui el fas.', async () => { await adm('mes'); await tap(0, '[data-act="feat"][data-k="aliats"]'); }],
     ['En Biel obre la pestanya <b>🤝 Aliats</b>: veu quina figura és el seu aliat, però <b>no qui hi ha darrere</b>.', async () => { await tab(1, 'aliats'); top(1); }],
     ['A baix hi ha el més important: <b>les pistes de la figura que investiga el seu aliat</b>. Així en Biel té el doble de pistes, i l’aliat veu les d’en Biel.', async () => { await show(1, '.sub'); }],
     ['Per parlar <b>no es pot escriure lliurement</b>: només amb frases del Caganer. Així ningú pot dir «sóc en Marc» ni «escriu-me al WhatsApp». En Biel tria «Crec que [figura] és [persona]».', async () => { const f = await el(1, '[data-form="allymsg"]'); f.scrollIntoView({ block: 'center' }); f.style.outline = '4px solid #ff3b6b'; await sl(1200); await tap(1, '[data-form="allymsg"] button'); }],
@@ -106,29 +160,29 @@ const SCENES = {
   ] },
   tron: { title: '👑 Com funciona el tron', steps: [
     ['Preparo una partida ja començada. En aquesta escena els robots no responen, perquè en Biel guanyi el tron.', async () => { await startGame(); SIM.quiet(true); }],
-    ['<b>L’Anna</b> llança una pregunta des d’«Organitza». Arriba a tothom alhora amb un avís.', async () => { await tab(0, 'admin'); await tap(0, '[data-act="qlaunch"]'); await tap(0, '[data-act="qlaunch"]'); }],
+    ['<b>L’Anna</b> llança una pregunta des d’«Organitza». Arriba a tothom alhora amb un avís.', async () => { await adm('resum'); await tap(0, '[data-act="qlaunch"]'); await tap(0, '[data-act="qlaunch"]'); }],
     ['<b>Qui respon primer seu al tron.</b> En Biel és ràpid i respon abans que els robots.', async () => { await tab(1, 'pessebre'); top(1); await tap(1, '[data-act="ans"]'); await sl(500); top(1); }],
     ['En Biel ja és al tron! La bombolla del Caganer (només la veu ell) li ofereix <b>4 putades</b>: bloqueig, rumor fals, veu d’esquirol i caca al cap. Tria <b>💩 Caca al cap</b>.', async () => { await tap(1, '[data-act="put"][data-k="caca"]'); }],
     ['Ara tria a qui. Tria la figura de l’Anna (no sap que és ella!).', async () => { await tap(1, `[data-act="victim"][data-fig="${SIM.figOf(0)}"]`); top(1); }],
     ['Mira el mòbil de l’Anna: el Caganer explica l’atac a tothom, i a «La meva figura» li surt una <b>caca al cap durant 24 hores</b>. Ningú sap qui l’ha fet.', async () => { await tab(0, 'jo'); top(0); }],
-    ['Una altra pregunta: el tron torna a estar en joc.', async () => { await tab(0, 'admin'); await tap(0, '[data-act="qlaunch"]'); await tap(0, '[data-act="qlaunch"]'); }],
+    ['Una altra pregunta: el tron torna a estar en joc.', async () => { await adm('resum'); await tap(0, '[data-act="qlaunch"]'); await tap(0, '[data-act="qlaunch"]'); }],
     ['En Biel torna a respondre el primer i aquest cop tria <b>🗣️ Rumor fals</b>.', async () => { await tab(1, 'pessebre'); top(1); await tap(1, '[data-act="ans"]'); await sl(500); await tap(1, '[data-act="put"][data-k="rumor"]'); }],
     ['Escriu el rumor i tria la víctima.', async () => { await typeIn(1, '#rumor', 'Diuen que plora amb els anuncis de torrons'); await tap(1, `[data-act="victim"][data-fig="${SIM.figOf(0)}"]`); top(1); }],
     ['El rumor surt <b>al costat de la figura</b> de l’Anna, i el veu tothom que la miri. Les altres putades: <b>🔒 bloqueig</b> (no pots jugar fins que el grup aprova la teva foto-repte; prova el botó «Prova una votació») i <b>🐿️ veu d’esquirol</b> (els teus àudios sonen aguts 24 h). Una persona no pot guanyar el tron més de 2 cops seguits, i a cada pregunta l’Anna pot treure el tron. <i>Fi de l’escena.</i>', async () => { await tab(0, 'jo'); top(0); }],
   ] },
   ordres: { title: '🕵️ Com funcionen les ordres secretes', steps: [
     ['Preparo una partida ja començada.', startGame],
-    ['Abans d’una quedada, <b>l’Anna</b> va a «Organitza» → <b>Ordres secretes</b>. Hi ha una llista d’exemples que pot editar, esborrar o ampliar amb les seves.', async () => { await tab(0, 'admin'); await tap(0, 'details:has(.olib) summary'); }],
+    ['Abans d’una quedada, <b>l’Anna</b> va a «Organitza» → <b>Ordres secretes</b>. Hi ha una llista d’exemples que pot editar, esborrar o ampliar amb les seves.', async () => { await adm('mes'); await tap(0, 'details:has(.olib) summary'); }],
     ['Per a cada figura tria quina ordre li toca. Pot repetir la mateixa ordre en dues figures per despistar. Aquí fem <b>🎲 Omple a l’atzar</b> i després en canviem una a mà.', async () => { await tap(0, '[data-act="orand"]'); const sels = [...D(0).querySelectorAll('select[data-pick]')]; const s0 = sels[0], s1 = sels[1]; s1.scrollIntoView({ block: 'center' }); s1.style.outline = '4px solid #ff3b6b'; await sl(900); s1.value = s0.value; s1.dispatchEvent(new Event('change', { bubbles: true })); await sl(500); await show(0, '.opick'); }],
     ['Fixa’t: les dues primeres figures tenen <b>la mateixa ordre</b>. Ara l’Anna les envia (cal tocar dos cops, per seguretat).', async () => { await tap(0, '[data-act="osend"]'); await tap(0, '[data-act="osend"]'); }],
     ['En Biel rep la seva ordre. Surt a la bombolla del Caganer, <b>només la veu ell</b>. L’ha de complir a la quedada sense que el descobreixin.', async () => { await tab(1, 'pessebre'); top(1); await show(1, '.bub'); }],
     ['<b>El truc:</b> a «Investiga», en Biel veu l’ordre secreta de <b>la figura a qui fa el regal</b>. A la quedada, qui la compleixi… és la seva persona!', async () => { await tab(1, 'investiga'); await show(1, '.card.spy'); }],
     ['Després de la quedada, cadascú diu si l’ha complert. En Biel diu que sí.', async () => { await tab(1, 'pessebre'); top(1); await tap(1, '[data-act="order"][data-done="1"]'); top(1); }],
-    ['Qui diu que <b>no</b> l’ha complert rep <b>💩 caca al cap durant 24 hores</b> i el Caganer ho anuncia. Els robots ara van responent: mira les notícies de l’Anna i el recompte a «Organitza». <i>Fi de l’escena.</i>', async () => { await sl(9000); await tab(0, 'admin'); await show(0, '.card.k .credits'); }],
+    ['Qui diu que <b>no</b> l’ha complert rep <b>💩 caca al cap durant 24 hores</b> i el Caganer ho anuncia. Els robots ara van responent: mira les notícies de l’Anna i el recompte a «Organitza». <i>Fi de l’escena.</i>', async () => { await sl(9000); await adm('mes'); await show(0, '.card.k .credits'); }],
   ] },
 };
 
-let cur = null, n = 0, busy = false, done = false;
+let cur = null, n = 0, busy = false, done = false, autoplay = true;
 function draw() {
   const sc = SCENES[cur]; $('scene').hidden = !cur; if (!cur) return;
   const [text, fn] = sc.steps[n]; $('sc-title').textContent = sc.title; $('sc-n').textContent = `Pas ${n + 1} de ${sc.steps.length}`;
@@ -143,7 +197,10 @@ $('sc-go').onclick = async () => {
   busy = true; draw();
   try { await fn(); } catch (e) { console.warn(e); }
   busy = false; if (n < sc.steps.length - 1) n++; else done = true; draw();
+  // passa sol: deixa temps per llegir i continua
+  if (autoplay && !done && sc.steps[n][1]) { const me = cur, at = n; await new Promise(r => setTimeout(r, Math.max(3500, sc.steps[n][0].replace(/<[^>]+>/g, '').length * 45))); if (autoplay && cur === me && n === at && !busy) $('sc-go').click(); }
 };
+$('sc-auto').onclick = () => { autoplay = !autoplay; $('sc-auto').textContent = autoplay ? '⏸ Atura’t a cada pas' : '▶ Passa sol'; if (autoplay && cur && !busy && !done) $('sc-go').click(); };
 const want = new URLSearchParams(location.search).get('escena'); if (want && SCENES[want]) { cur = want; draw(); }
 window.SCENE = { go: () => $('sc-go').click(), state: () => ({ cur, n, busy, done }) };
 </script>

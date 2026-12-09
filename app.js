@@ -490,7 +490,27 @@ function adminCard() {
 // Pestanya d'organitzador: preguntes, què hi ha obert, preguntes personals i ordres secretes
 function adminTab() {
   if (S.game.status === 'revealed') return `<h2>Organitza</h2>${caganer('caganer-riu', '<b>Pessebre girat!</b> S’ha acabat el joc. Gràcies per fer de mestre de cerimònies, crack. Bon profit!')}`;
-  return `<h2>Organitza</h2>${adminCard()}${notifyCard()}${S.game.status === 'confirmed' ? '' : qEditor() + storyCard()}${playing() ? featuresCard() + askAdminCard() + ordersCard() : ''}`;
+  const conf = S.game.status === 'confirmed', reqs = A.askReqs?.length || 0;
+  const SECS = [['resum', '🏠', 'Avui'], ...(conf ? [] : [['preguntes', '❓', 'Preguntes'], ['historia', '📜', 'Història']]), ['avisos', '📣', 'Avisos'], ...(playing() ? [['mes', '🎛️', 'Més']] : [])];
+  if (!SECS.some(([k]) => k === asec)) asec = 'resum';
+  const nav = `<nav class="asec">${SECS.map(([k, e, l]) => `<button data-act="asec" data-k="${k}" ${asec === k ? 'aria-current="page"' : ''}><span aria-hidden="true">${e}</span>${l}${k === 'preguntes' && reqs ? `<i class="badge">${reqs}</i>` : ''}</button>`).join('')}</nav>`;
+  const body = { resum: () => todayCard() + adminCard(), preguntes: () => (playing() ? askAdminCard() : '') + qEditor(), historia: storyCard, avisos: notifyCard, mes: () => featuresCard() + ordersCard() }[asec]();
+  return `<h2>Organitza</h2>${nav}${body}`;
+}
+// «Avui»: el que toca fer ara, amb el botó a mà (capítol següent, pregunta següent, peticions, qui no ha contestat)
+let asec = LS.get('asec', 'resum');
+function todayCard() {
+  if (!playing()) return '';
+  const nextS = (A.story || []).find(s => !s.told), nextQ = A.qdefs.find(q => !q.launched), lq = lastQ(), reqs = A.askReqs?.length || 0, behind = A.players.filter(ntfPend);
+  const told = (A.story || []).filter(s => s.told).length, total = (A.story || []).length;
+  const item = (e, html, btn) => `<li><span class="rn">${e}</span><div>${html}${btn ? `<div class="row" style="margin-top:6px">${btn}</div>` : ''}</div></li>`;
+  const items = [
+    reqs ? item('🙋', `<b>${reqs === 1 ? 'Una figura vol' : `${reqs} figures volen`} fer una pregunta personal.</b>`, '<button class="btn sm" data-act="asec" data-k="preguntes">Mira-ho</button>') : '',
+    lq && behind.length ? item('⏰', `<b>${lq.answers} de ${A.players.length}</b> han contestat «${esc(lq.q)}». ${behind.length === 1 ? 'Falta' : 'Falten'}: ${behind.map(p => esc(ntfName(p))).join(', ')}.`, '<button class="btn sm ghost" data-act="ntf-behind">📣 Recorda-ho</button>') : '',
+    nextS ? item('📜', `<b>Capítol ${told + 1} de ${total}</b>${nextS.unlock && UNLOCKS[nextS.unlock] ? ` · ${UNLOCKS[nextS.unlock].e} ${esc(UNLOCKS[nextS.unlock].l)}` : ''}<br><span class="small">${esc(nextS.text)}</span>`, `<button class="btn sm" data-act="story-tell" data-id="${nextS.id}">${armed === 'story' + nextS.id ? 'Segur?' : 'Explica’l ara'}</button>`) : item('📜', 'Ja has explicat tota la història.'),
+    nextQ ? item('❓', `<b>Següent pregunta:</b> «${esc(nextQ.q)}»<br><span class="small muted">${{ opcions: '🎨 Amb opcions', veu: '🎙️ Àudio', text: '✍️ Escrita' }[nextQ.kind]}${nextQ.throne ? ' · 👑 amb tron' : ''}</span>`, `<button class="btn sm" data-act="qlaunch" data-id="${nextQ.id}">${armed === 'qlaunch' + nextQ.id ? 'Segur?' : 'Llança-la'}</button><button class="btn sm ghost" data-act="asec" data-k="preguntes">Tria’n una altra</button>`) : item('❓', 'No et queden preguntes per llançar.', '<button class="btn sm ghost" data-act="asec" data-k="preguntes">📚 Afegeix-ne del banc</button>'),
+  ].join('');
+  return `<div class="card today"><h3>Què toca avui</h3><p class="small muted">Un capítol cada dos o tres dies i una pregunta de tant en tant. Les preguntes, millor al vespre, que és quan la gent mira el mòbil.</p><ul class="unlocks">${items}</ul></div>`;
 }
 const KINDS = { opcions: 'Amb opcions (surt dibuixat a la figura)', veu: 'Àudio amb veu distorsionada', text: 'Resposta escrita' };
 // Reptes de rescat (bloqueig): llista editable i, a cada pregunta amb tron, quin toca
@@ -768,7 +788,9 @@ document.addEventListener('click', async e => {
     case 'orand': { const lib = orderLib(); let bag = []; A.players.filter(p => p.figure).forEach(p => { if (!bag.length) bag = [...lib].sort(() => Math.random() - 0.5); orderPick[p.figure] = bag.pop(); }); LS.set('orderPick', orderPick); render(); break; }
     case 'oclear': orderPick = {}; LS.set('orderPick', orderPick); render(); break;
     case 'osend': if (arm('osend')) { const r = await act('pes_admin_orders_assign', { p_admin: admin, p_assign: orderPick }, 'Ordres enviades! Cadascú veu només la seva.'); if (r !== false) { orderPick = {}; LS.set('orderPick', orderPick); render(); } } break;
-    case 'ntf-to': { const p = A.players.find(x => x.id === id); ntf.to = id; if (!ntf.b.trim()) { const a = AVISOS.find(x => x.g === (p && ntfPend(p) ? 'recorda' : 'general') && ntfFits(x)) || AVISOS.find(ntfFits); if (a) { ntf.t = a.t; ntf.b = a.b; ntf.mine = null; } } render(); $('#ntf')?.scrollIntoView({ behavior: 'smooth' }); break; }
+    case 'ntf-to': { const p = A.players.find(x => x.id === id); ntf.to = id; if (!ntf.b.trim()) { const a = AVISOS.find(x => x.g === (p && ntfPend(p) ? 'recorda' : 'general') && ntfFits(x)) || AVISOS.find(ntfFits); if (a) { ntf.t = a.t; ntf.b = a.b; ntf.mine = null; } } if (tab === 'admin') { asec = 'avisos'; LS.set('asec', asec); } render(); $('#ntf')?.scrollIntoView({ behavior: 'smooth' }); break; }
+    case 'asec': asec = t.dataset.k; LS.set('asec', asec); render(); scrollTo(0, 0); break;
+    case 'ntf-behind': { ntf.to = 'pending'; const a = AVISOS.find(x => x.g === 'recorda' && ntfFits(x)); if (a && !ntf.b.trim()) { ntf.t = a.t; ntf.b = a.b; ntf.mine = null; } asec = 'avisos'; LS.set('asec', asec); render(); scrollTo(0, 0); break; }
     case 'ntf-tpl': { const a = AVISOS[+t.dataset.i]; ntf.t = a.t; ntf.b = a.b; ntf.mine = null; if (a.g === 'recorda' && ntf.to === 'all' && A.launched) ntf.to = 'pending'; render(); break; }
     case 'ntf-mine': { const a = ntfLib()[+t.dataset.i]; if (a) { ntf.t = a.t; ntf.b = a.b; ntf.mine = +t.dataset.i; } render(); break; }
     case 'ntf-tag': { const el = $('#ntf-b'), k = `{${t.dataset.k}}`, i = el.selectionStart ?? el.value.length; el.value = el.value.slice(0, i) + k + el.value.slice(el.selectionEnd ?? i); ntf.b = el.value; el.defaultValue = el.value; el.focus(); el.setSelectionRange(i + k.length, i + k.length); $('#ntf-prev').innerHTML = ntfPreview(); break; }
