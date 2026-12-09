@@ -71,17 +71,24 @@ export const UNLOCKS = {
 export const HISTORIA = [
   { text: 'Cada Nadal m’amaguen darrere la cova, com si fes vergonya. Doncs s’ha acabat, collons: aquest any el pessebre el munto jo… i les figures sou vosaltres. Mua-ha-ha.' },
   { unlock: 'carta', text: 'Els Reis m’han deixat una saca al costat de la cova amb una nota: «Que cada figura escrigui la seva carta, que no endevinem mai la talla». Ja teniu la carta de desitjos oberta. Qui no l’ompli, mitjons. I desaparellats.' },
+  { text: 'Alerta: algú m’ha robat el rotllo de paper de vàter del racó. Al pessebre hi ha un lladre, i jo estic en una postura molt compromesa. Si veieu alguna figura amb paper de més, m’aviseu.' },
   { unlock: 'pregunta', text: 'He fet un forat a la paret de la cova i hi he posat una finestreta. Per aquí em podeu demanar una pregunta de sí o no sobre la figura que vau triar. Jo decideixo si l’obro. Si porteu torrons, l’obro més.' },
+  { text: 'He repassat les vostres respostes al meu quadern. Hi ha figures que menteixen més que el Dimoni. Però recordeu: la gent enganya, les pistes no tant. Mireu com va vestida la vostra figura i què diu per la ràdio.' },
   { unlock: 'aliats', text: 'Fa anys que el bou i la mula es passen pistes d’amagat. Doncs jo també sé fer parelles: a cadascú us he posat un aliat secret. Veureu què investiga i ell veurà què investigueu vosaltres. Qui és? Ah, això ja no.' },
+  { text: 'Drama al pessebre: el camell dels Reis ha desaparegut. En Melcior diu que l’últim cop el van veure prop de la cova, menjant molsa. Jo no he estat. Jo només cago.' },
   { unlock: 'ask', text: 'S’ha glaçat el riu de paper de plata i el Pastor ha caigut de cul. M’he rigut tant que avui estic generós: tothom té una pregunta de sí o no de regal. Feu-la ara o guardeu-la.' },
-  { text: 'Els Reis s’han perdut amb el camell i m’han deixat les seves ordres secretes perquè les reparteixi. Ulls al mòbil abans de la propera trobada: qui compleixi la seva, net; qui no, caca al cap.' },
+  { text: 'Parlem del meu tron: tothom s’hi vol asseure i ningú no el vol netejar. Fixeu-vos bé en qui ataca a qui: les putades també són pistes. Ningú no fot una caca al cap a qui li regala… o sí?' },
+  { text: 'Els Reis, sense camell, van a peu i estan que trinen. M’han deixat les seves ordres secretes perquè les reparteixi. Ulls al mòbil abans de la propera trobada: qui compleixi la seva, net; qui no, caca al cap.' },
+  { text: 'He trobat petjades de camell al costat del riu… i, al costat, trossos de paper de vàter mig rosegats. Això comença a fer pudor, i per una vegada no sóc jo.' },
   { unlock: 'aposta', text: 'Ha arribat el Tió i diu que només caga per a qui s’hi juga alguna cosa. Obro les apostes: digueu qui creieu que s’amaga darrere la figura que vau triar. Qui l’encerti, ho sabrà tothom el dia del sopar.' },
+  { text: 'Nit de Nadal. M’he colat a la Missa del Gall i, mentre tothom cantava, he sentit dues figures que es deien el nom fluixet. No diré quines. Però al pessebre algú ja sap més del que diu.' },
+  { text: 'Misteri resolt! El camell era darrere el pont de suro, amb la panxa plena del meu paper de vàter. El lladre era ell. En Melcior ja hi torna a pujar i diu que arribaran a temps per al sopar. Els altres misteris del pessebre no seran tan fàcils.' },
   { unlock: 'ask', text: 'Queden pocs dies i fa pena veure-us tan perduts. Última finestreta: una pregunta de sí o no per a tothom. Penseu-la bé, que no n’hi haurà més.' },
   { text: 'Demà giro el pessebre a mitges: cadascú sabrà a qui regala. Qui no hagi endevinat res, que no ploriqui. I qui ho hagi endevinat, que calli fins al sopar.' },
 ];
 
 // Epíleg: el que diu el Caganer quan es gira el pessebre (el dia del sopar)
-export const FINAL = 'Ja està, nanos: el pessebre s’ha girat i els secrets són a la vista. Jo me’n torno al meu racó a fer el de sempre… però aquest Nadal m’ho he passat de collons. Bon profit, bons regals i compte on trepitgeu. Mua-ha-ha!';
+export const FINAL = 'Ja està, nanos: el pessebre s’ha girat. El camell torna a ser a l’estable, jo tinc paper de vàter nou i els Reis han arribat just a temps per al sopar. Ara mireu-vos a la cara: darrere de cada figura hi havia algú, i darrere de cada regal, algú que us ha espiat durant setmanes. Jo me’n torno al meu racó a fer el de sempre… però aquest Nadal m’ho he passat de collons. Bon profit, bons regals i compte on trepitgeu. Mua-ha-ha!';
 
 // Quan algú demana fer una pregunta personal i l'organitzador diu que no, el Caganer contesta així
 export const CAGANER_NO = [

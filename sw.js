@@ -1,4 +1,4 @@
-const CACHE = 'pessebre-v33';
+const CACHE = 'pessebre-v34';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'story.js', 'audio.js', 'icon-192.png', 'manifest.webmanifest'];
 // els dibuixos no canvien mai: es guarden al mòbil i no es tornen a baixar (així no parpellegen)
 const FIGS = ['caganer', 'caganer-riu', 'caganer-radio', 'caganer-tron', 'pastor', 'bugadera', 'angel', 'castanyera', 'pescador', 'melcior', 'bou', 'mula', 'filadora', 'dimoni', 'llenyataire', 'pastora', 'forner', 'patge', 'ovella', 'porro', 'ous', 'music', 'tio', 'gall'].map(f => `fig/${f}.webp`);
