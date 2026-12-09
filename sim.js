@@ -59,6 +59,7 @@ export function createSim() {
   }
   // robots: responen cada pregunta que llança l'organitzador (i si guanyen el tron, fan una putada)
   let quiet = false; // escenes: els robots no responen (així el tron és per a en Biel)
+  let gentle = false; // escenes guiades: els robots no ataquen l'Anna ni en Biel (si no, un bloqueig talla l'escena)
   function botsAnswer(q) {
     if (quiet) return;
     P.filter(p => p.bot).forEach((b, i) => later(2500 + i * 1700, () => {
@@ -73,8 +74,8 @@ export function createSim() {
   function botPutada(b) {
     later(2500, () => {
       if (!thrones.some(t => t.player === b.id && !t.used)) return;
-      const v = Math.random() < 0.6 ? P[Math.floor(Math.random() * 2)] : pick(P.filter(x => x.id !== b.id));
-      doPutada(b, pick(['bloqueig', 'caca', 'rumor', 'esquirol']), v.figure, pick(['Diuen que plora amb els anuncis de torrons', 'Diuen que no es dutxa en vacances', 'Diuen que és fan secreta de Rosalía']));
+      const v = gentle ? pick(P.filter(x => x.bot && x.id !== b.id)) : Math.random() < 0.6 ? P[Math.floor(Math.random() * 2)] : pick(P.filter(x => x.id !== b.id));
+      doPutada(b, pick(gentle ? ['caca', 'rumor', 'esquirol'] : ['bloqueig', 'caca', 'rumor', 'esquirol']), v.figure, pick(['Diuen que plora amb els anuncis de torrons', 'Diuen que no es dutxa en vacances', 'Diuen que és fan secreta de Rosalía']));
     });
   }
   // un robot demana fer una pregunta personal (perquè l'organitzador vegi com arriba)
@@ -347,7 +348,7 @@ export function createSim() {
     skipDay() { const open = attacks.filter(a => a.kind === 'bloqueig' && a.status === 'active' && a.photo); open.forEach(a => { a.photoAt -= DAY; a.ph0 -= DAY; }); closeVotes(); changed(); return open.length; },
     secret(i) { const t = byId(P[i].target); return t ? `${fig(t.figure).name} = ${t.name}` : '—'; },
     status: () => g.status,
-    figOf: i => P[i].figure, quiet(v) { quiet = !!v; }, targetIs: (i, j) => P[i].target === P[j].id,
+    figOf: i => P[i].figure, quiet(v) { quiet = !!v; }, gentle(v) { gentle = !!v; }, targetIs: (i, j) => P[i].target === P[j].id,
     // per a les escenes: un robot proposa aliança a la persona i
     botPropose(i) { const b = P.find(x => x.bot && !alliances.some(a => [a.a, a.b].includes(x.id) && [a.a, a.b].includes(P[i].id))); if (!b) return; alliances.push({ id: ++seq, a: b.id, b: P[i].id, status: 'pending' }); changed(); },
   };

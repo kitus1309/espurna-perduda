@@ -96,7 +96,7 @@ async function bielAsks(q) {
 }
 // prepara una partida ja començada (fa tots els passos de l'inici)
 async function startGame() {
-  SIM.quiet(false);
+  SIM.quiet(false); SIM.gentle(true);
   if (SIM.status() !== 'lobby') { SIM.reset(); F.forEach(f => f.contentWindow.postMessage('reset', '*')); await sl(1500); }
   for (let k = 0; k < 10; k++) { for (const i of [0, 1]) { const b = [...D(i).querySelectorAll('button')].find(x => /Següent|Entesos/.test(x.textContent)); b?.click(); } await sl(250); }
   for (let k = 0; k < 30 && SIM.status() !== 'playing'; k++) {
