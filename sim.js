@@ -35,7 +35,7 @@ export function createSim() {
 
   function reset() {
     qdefs = DEFAULT_QS.map((q, i) => ({ id: i + 1, ...q, opts: q.opts.map(o => ({ ...o })), launchedAt: null, throne: true })); seq = 100; batch = 0;
-    story = HISTORIA.map((text, i) => ({ id: 500 + i, text, told: false }));
+    story = HISTORIA.map((h, i) => ({ id: 500 + i, text: h.text, unlock: h.unlock || null, told: false }));
     allyChat = [];
     answers = []; thrones = []; attacks = []; votes = []; orders = []; questions = []; alliances = []; msgs = []; feed = []; askReqs = [];
     g = { name: 'La colla (simulació)', code: 'DEMO1', status: 'lobby', features: {}, date: new Date(Date.now() + 25 * 864e5).toISOString().slice(0, 10) };
@@ -237,7 +237,7 @@ export function createSim() {
     pes_push_test: () => fail('SENSE_AVISOS'),
     pes_admin_state: () => {
       const last = orders.filter(o => o.batch === batch), launched = qdefs.filter(q => q.launchedAt);
-      return { status: g.status, code: g.code, date: g.date, features: { ...g.features }, story: [...story].sort((a, b) => (a.told || Infinity) - (b.told || Infinity) || a.id - b.id).map(s => ({ id: s.id, text: s.text, told: !!s.told })), launched: launched.length,
+      return { status: g.status, code: g.code, date: g.date, features: { ...g.features }, story: [...story].sort((a, b) => (a.told || Infinity) - (b.told || Infinity) || a.id - b.id).map(s => ({ id: s.id, text: s.text, told: !!s.told, unlock: s.unlock })), launched: launched.length,
         // un cop triades les figures, l'organitzador només veu figures (en ordre alfabètic), mai noms
         players: (g.status === 'lobby' ? P : [...P].sort((x, y) => fig(x.figure).name.localeCompare(fig(y.figure).name))).map(p => ({ id: p.id, name: g.status === 'lobby' ? p.name : null, figure: g.status === 'lobby' ? null : p.figure, hasFigure: !!p.figure, picked: !!p.target, answered: answers.filter(a => a.player === p.id && launched.some(q => q.id === a.qdef)).length, push: !!p.bot, credits: p.askCredits })),
         qdefs: [...qdefs].sort((a, b) => (a.launchedAt || Infinity) - (b.launchedAt || Infinity) || a.id - b.id).map(q => ({ id: q.id, kind: q.kind, q: q.q, opts: q.opts, launched: !!q.launchedAt, throne: q.throne, rescat: q.rescat || null, throneTaken: thrones.some(t => t.qdef === q.id), answers: answers.filter(a => a.qdef === q.id).length })),
@@ -271,9 +271,11 @@ export function createSim() {
       if (a.p_key === 'aposta') bots.forEach(b => { b.guess = Math.random() < 0.6 ? b.target : pick(P.filter(x => x.id !== b.id)).id; });
       if (a.p_key === 'pregunta') later(5000, () => { const b = bots[0]; if (!b.askCredits && !askReqs.some(x => x.player === b.id && x.status === 'pending')) askReqs.push({ id: ++seq, player: b.id, status: 'pending', reply: null }); });
     },
-    pes_admin_story_save: a => { if (!String(a.p_text || '').trim()) fail('BUIT'); if (a.p_id == null) story.push({ id: Math.max(499, ...story.map(s => s.id)) + 1, text: a.p_text.trim().slice(0, 600), told: false }); else { const s = story.find(x => x.id === a.p_id && !x.told) || fail('JA_EXPLICAT'); s.text = a.p_text.trim().slice(0, 600); } },
+    pes_admin_story_save: a => { if (!String(a.p_text || '').trim()) fail('BUIT'); if (a.p_id == null) story.push({ id: Math.max(499, ...story.map(s => s.id)) + 1, text: a.p_text.trim().slice(0, 600), unlock: a.p_unlock || null, told: false }); else { const s = story.find(x => x.id === a.p_id && !x.told) || fail('JA_EXPLICAT'); s.text = a.p_text.trim().slice(0, 600); s.unlock = a.p_unlock || null; } },
     pes_admin_story_del: a => { const s = story.find(x => x.id === a.p_id && !x.told) || fail('JA_EXPLICAT'); story = story.filter(x => x !== s); },
-    pes_admin_story_tell: a => { if (g.status === 'revealed') fail('JA_ACABAT'); const s = story.find(x => x.id === a.p_id && !x.told) || fail('JA_EXPLICAT'); s.told = Date.now(); say(s.text, null, 'historia'); },
+    pes_admin_story_tell: a => { if (g.status === 'revealed') fail('JA_ACABAT'); const s = story.find(x => x.id === a.p_id && !x.told) || fail('JA_EXPLICAT'); if (s.unlock && g.status !== 'playing') fail('ENCARA_NO'); s.told = Date.now(); say(s.text, null, 'historia');
+      if (s.unlock === 'ask') { P.forEach(p => { p.askCredits++; }); askReqs.filter(r => r.status === 'pending').forEach(r => { r.status = 'accepted'; }); }
+      else if (s.unlock) { const was = !!g.features[s.unlock]; g.features[s.unlock] = true; if (s.unlock === 'aliats' && !was) makeAllies(); } },
     pes_admin_notify: a => { if (g.status === 'revealed') fail('JA_ACABAT'); const m = a.p_msgs || []; if (!m.length) fail('BUIT'); if (m.some(x => !P.some(p => p.id === x.p))) fail('NO_PERMIS'); if (m.some(x => !String(x.b || '').trim())) fail('BUIT'); if (a.p_feed) say(String(a.p_feed).slice(0, 600)); return { queued: m.length, reach: 0 }; },
     pes_admin_ask_all: () => {
       if (g.status !== 'playing') fail('ENCARA_NO');

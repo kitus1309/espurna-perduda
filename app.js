@@ -1,4 +1,4 @@
-import { FIGURES, fig, figl, TUTORIAL, FEATURES, CAGANER_NO, HISTORIA, FINAL, RESCATS, ORDRES, PUTADES, WISH, AVISOS } from './story.js';
+import { FIGURES, fig, figl, TUTORIAL, FEATURES, CAGANER_NO, HISTORIA, FINAL, RESCATS, ORDRES, PUTADES, WISH, AVISOS, UNLOCKS, QBANK } from './story.js';
 import { startRec, stopRec, recording, distort, play, photoDataUrl } from './audio.js';
 
 const SB = 'https://qzzgtmmvtqctpqhirqqv.supabase.co';
@@ -521,19 +521,32 @@ function qEditor() {
   const out = A.qdefs.filter(q => q.launched), next = A.qdefs.filter(q => !q.launched);
   return `<div class="card"><h3>Preguntes del Caganer</h3><p class="small muted">${live ? 'Llança-les quan vulguis, d’una en una. Arriben a tothom amb un avís, i qui respon primer seu al tron (si la pregunta en té).' : 'Prepara-les ara. Quan comenci el joc, les aniràs llançant d’una en una quan vulguis.'}</p>
     ${next.length ? `<div class="qround"><h4>Per llançar</h4>${next.map(row).join('')}</div>` : ''}
-    ${over ? '' : `<div class="qround">${qedit && qedit.id == null ? form(null) : '<button class="btn sm ghost" data-act="qadd">+ Afegeix una pregunta</button>'}</div>`}
+    ${over ? '' : `<div class="qround">${qedit && qedit.id == null ? form(qedit.preset || null) : '<button class="btn sm ghost" data-act="qadd">+ Escriu-ne una de nova</button>'}</div>${qBank()}`}
     ${over ? '' : rescatEditor()}
     ${out.length ? `<div class="qround"><h4>Ja llançades</h4>${out.map(row).join('')}</div>` : ''}</div>`;
+}
+// Banc de preguntes: exemples de cada tipus per afegir amb un toc (o editar-los abans)
+let qbankKind = 'opcions', qbankOpen = false;
+function qBank() {
+  const have = new Set(A.qdefs.map(q => q.q.trim().toLowerCase()));
+  const list = QBANK.map((q, i) => [q, i]).filter(([q]) => q.kind === qbankKind);
+  const KL = { opcions: '🎨 Amb opcions', veu: '🎙️ Àudio', text: '✍️ Escrita' };
+  return `<details class="qround" ${qbankOpen ? 'open' : ''} data-qbank><summary class="small"><b>📚 Banc de preguntes</b> (${QBANK.length}) · tria’n de noves</summary>
+    <p class="small muted">Les millors són les que donen pistes de qui és qui. Toca «Afegeix» i quedarà a la llista per llançar; amb «Edita» la pots canviar abans.</p>
+    <div class="chips">${Object.entries(KL).map(([k, l]) => `<button class="chip ${qbankKind === k ? 'on' : ''}" data-act="qbank-kind" data-k="${k}">${l} (${QBANK.filter(q => q.kind === k).length})</button>`).join('')}</div>
+    ${list.map(([q, i]) => { const got = have.has(q.q.trim().toLowerCase()); return `<div class="qrow ${got ? 'done' : ''}"><div><b>${esc(q.q)}</b>${q.kind === 'opcions' ? `<br><span class="small muted">${q.opts.map(o => `${o.e} ${esc(o.t)}`).join(' · ')}</span>` : ''}</div>
+      <div class="qbtns">${got ? '<span class="small">✓ Ja la tens</span>' : `<button class="btn sm" data-act="qbank-add" data-i="${i}">+ Afegeix</button><button class="btn sm ghost" data-act="qbank-edit" data-i="${i}">Edita</button>`}</div></div>`; }).join('')}</details>`;
 }
 // La història: capítols que el Caganer explica a tothom quan l'organitzador vol
 function storyCard() {
   const can = S.game.status !== 'revealed', list = A.story || [];
   const form = s => `<form class="qform" data-form="story" data-id="${s?.id ?? ''}"><textarea name="t" rows="4" maxlength="600" required aria-label="Capítol de la història" placeholder="Ex.: Avui he vist el Pastor menjant-se els torrons d’amagat…">${esc(s?.text || '')}</textarea>
+    <label class="small" style="margin-top:8px">Quan l’expliqui, què desbloqueja?</label><select name="u"><option value="">— Res, només explica la història —</option>${Object.entries(UNLOCKS).map(([k, u]) => `<option value="${k}" ${s?.unlock === k ? 'selected' : ''}>${u.e} ${esc(u.l)}</option>`).join('')}</select>
     <div class="row" style="margin-top:8px"><button class="btn sm">Desa</button><button type="button" class="btn sm ghost" data-act="story-cancel">Cancel·la</button></div></form>`;
-  const row = s => storyEdit?.id === s.id ? form(s) : `<div class="qrow ${s.told ? 'done' : ''}"><div><span>${esc(s.text)}</span><br><span class="small">${s.told ? '✅ Ja explicat' : '⏳ Per explicar'}</span></div>
+  const row = s => storyEdit?.id === s.id ? form(s) : `<div class="qrow ${s.told ? 'done' : ''}"><div><span>${esc(s.text)}</span><br><span class="small">${s.told ? '✅ Ja explicat' : '⏳ Per explicar'}${s.unlock && UNLOCKS[s.unlock] ? ` · <b>${UNLOCKS[s.unlock].e} ${s.told ? esc(UNLOCKS[s.unlock].l).replace(/^\S+/, m => ({ Engega: 'Va engegar', Obre: 'Va obrir', Dona: 'Va donar', Regala: 'Va regalar' })[m] || m) : esc(UNLOCKS[s.unlock].l)}</b>` : ''}</span></div>
     ${s.told ? '' : `<div class="qbtns">${can ? `<button class="btn sm" data-act="story-tell" data-id="${s.id}">${armed === 'story' + s.id ? 'Segur?' : 'Explica-ho ara'}</button>` : ''}<button class="btn sm ghost" data-act="story-edit" data-id="${s.id}">Edita</button><button class="btn sm ghost" data-act="story-del" data-id="${s.id}">${armed === 'sdel' + s.id ? 'Segur?' : 'Esborra'}</button></div>`}</div>`;
   const next = list.filter(s => !s.told), told = list.filter(s => s.told);
-  return `<div class="card k" style="--k:${KIND.historia.c}">${kindTag('historia')}<h3>La història del Caganer</h3><p class="small muted">Capítols que el Caganer explica a tothom quan tu vulguis: surten a les notícies i arriben amb un avís. </p>
+  return `<div class="card k" style="--k:${KIND.historia.c}">${kindTag('historia')}<h3>La història del Caganer</h3><p class="small muted">El Caganer va explicant què passa al pessebre i, a cada capítol, desbloqueja una cosa nova del joc (la carta, la finestreta, els aliats, les apostes…). Explica’ls en ordre, un cada dos o tres dies: surten a les notícies i arriben amb un avís.</p>
     ${next.length ? `<div class="qround"><h4>Per explicar</h4>${next.map(row).join('')}</div>` : ''}
     <div class="qround">${storyEdit && storyEdit.id == null ? form(null) : '<button class="btn sm ghost" data-act="story-add">+ Afegeix un capítol</button>'}</div>
     ${told.length ? `<div class="qround"><h4>Ja explicats</h4>${told.map(row).join('')}</div>` : ''}</div>`;
@@ -656,12 +669,14 @@ document.addEventListener('submit', async e => {
       }
       case 'rlib': { const lib = rescatLib(), t = v.t.trim(); if (f.dataset.i === '') lib.push(t); else lib[+f.dataset.i] = t; LS.set('rescatLib', lib); rescatEdit = null; render(); break; }
       case 'olib': { const lib = orderLib(), t = v.t.trim(); if (f.dataset.i === '') lib.push(t); else { const old = lib[+f.dataset.i]; lib[+f.dataset.i] = t; Object.keys(orderPick).forEach(k => { if (orderPick[k] === old) orderPick[k] = t; }); LS.set('orderPick', orderPick); } LS.set('orderLib', lib); orderEdit = null; render(); break; }
-      case 'story': { const r = await act('pes_admin_story_save', { p_admin: admin, p_id: f.dataset.id ? +f.dataset.id : null, p_text: v.t }, 'Capítol desat.'); if (r !== false) { storyEdit = null; render(); } break; }
+      case 'story': { const r = await act('pes_admin_story_save', { p_admin: admin, p_id: f.dataset.id ? +f.dataset.id : null, p_text: v.t, p_unlock: v.u || null }, 'Capítol desat.'); if (r !== false) { storyEdit = null; render(); } break; }
       case 'req-no': await act('pes_admin_ask_answer', { p_admin: admin, p_id: +f.dataset.id, p_accept: false, p_reply: (v.own || '').trim() || v.pick }, 'El Caganer ha dit que no.'); break;
       case 'date': await act('pes_admin_date', { p_admin: admin, p_date: v.d || null }, 'Data desada.'); break;
     }
   } catch (err) { toast(err.message); } finally { delete f.dataset.busy; f.querySelectorAll('button').forEach(b => { b.disabled = false; }); }
 });
+// recorda si el banc de preguntes és obert, perquè no es plegui sol en refrescar
+document.addEventListener('toggle', e => { if (e.target.matches?.('[data-qbank]')) qbankOpen = e.target.open; }, true);
 document.addEventListener('input', e => {
   const k = e.target.dataset?.ntf; if (k !== 't' && k !== 'b') return;
   ntf[k] = e.target.value; const p = $('#ntf-prev'); if (p) p.innerHTML = ntfPreview();
@@ -702,6 +717,9 @@ document.addEventListener('click', async e => {
     case 'qedit-close': view = null; qedit = null; render(); break;
     case 'qedit': qedit = { id: +id }; render(); break;
     case 'qadd': qedit = { id: null }; render(); break;
+    case 'qbank-kind': qbankKind = t.dataset.k; qbankOpen = true; render(); break;
+    case 'qbank-add': { const q = QBANK[+t.dataset.i]; qbankOpen = true; await act('pes_admin_q_save', { p_admin: admin, p_id: null, p_kind: q.kind, p_q: q.q, p_opts: q.kind === 'opcions' ? q.opts : null }, 'Afegida a la llista per llançar!'); break; }
+    case 'qbank-edit': { const q = QBANK[+t.dataset.i]; qedit = { id: null, preset: { ...q, id: null } }; render(); document.querySelector('[data-form="qsave"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); break; }
     case 'qlaunch': if (arm('qlaunch' + id)) act('pes_admin_q_launch', { p_admin: admin, p_id: +id }, 'Pregunta llançada!'); break;
     case 'qthrone': act('pes_admin_q_throne', { p_admin: admin, p_id: +id, p_on: !!t.dataset.on }, t.dataset.on ? 'Ara té tron.' : 'Ara no té tron.'); break;
     case 'feat': act('pes_admin_feature', { p_admin: admin, p_key: t.dataset.k, p_on: !!t.dataset.on }, t.dataset.on ? 'Engegat! El Caganer ho anuncia.' : 'Apagat.'); break;

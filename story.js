@@ -62,15 +62,22 @@ export const DEFAULT_QS = [
   { kind: 'veu', q: 'Digues una frase que només diries tu.', opts: [] },
 ];
 
-// La història del Caganer: capítols d'exemple que l'organitzador explica quan vol (els pot canviar)
+// La història del Caganer: cada capítol fa avançar el joc. Quan l'organitzador l'explica, s'engega el que desbloqueja.
+// unlock: carta | pregunta | aliats | aposta (s'engega aquella funció) · ask (una pregunta de sí o no per a tothom)
+export const UNLOCKS = {
+  carta: { e: '💌', l: 'Engega la carta de desitjos' }, pregunta: { e: '❓', l: 'Obre la finestreta (preguntes personals)' },
+  aliats: { e: '🤝', l: 'Dona un aliat secret a cadascú' }, aposta: { e: '🎯', l: 'Obre les apostes' }, ask: { e: '🎁', l: 'Regala una pregunta de sí o no a tothom' },
+};
 export const HISTORIA = [
-  'Cada Nadal m’amaguen darrere la cova, com si fes vergonya. Doncs s’ha acabat, collons: aquest any el pessebre el munto jo… i les figures sou vosaltres. Mua-ha-ha.',
-  'Ahir a la nit el bou i la mula xiuxiuejaven. Diuen que alguna figura d’aquest pessebre no és qui sembla. Jo ja ho sé tot. Vosaltres, ni idea.',
-  'He trobat un mitjó desaparellat al costat del riu de paper de plata. Qui coi va descalç pel pessebre? Les pistes són per tot arreu: només cal obrir els ulls.',
-  'Els Reis m’han escrit: el camell s’ha perdut i en Melcior està que trina. Si veieu un camell, no m’ho digueu: ja tinc prou feina amb vosaltres.',
-  'Última hora: algú ha intentat moure’m del meu racó. Ho pagarà car. El meu tron té memòria, i jo molt mala llet.',
-  'Queden quatre dies. Jo ja sé qui s’amaga darrere de cada figura. Vosaltres afineu l’olfacte… però no pel meu cantó, que fa pudor.',
-  'Demà s’acaba el misteri. Compreu els regals d’una vegada, que el pessebre està a punt de girar-se.',
+  { text: 'Cada Nadal m’amaguen darrere la cova, com si fes vergonya. Doncs s’ha acabat, collons: aquest any el pessebre el munto jo… i les figures sou vosaltres. Mua-ha-ha.' },
+  { unlock: 'carta', text: 'Els Reis m’han deixat una saca al costat de la cova amb una nota: «Que cada figura escrigui la seva carta, que no endevinem mai la talla». Ja teniu la carta de desitjos oberta. Qui no l’ompli, mitjons. I desaparellats.' },
+  { unlock: 'pregunta', text: 'He fet un forat a la paret de la cova i hi he posat una finestreta. Per aquí em podeu demanar una pregunta de sí o no sobre la figura que vau triar. Jo decideixo si l’obro. Si porteu torrons, l’obro més.' },
+  { unlock: 'aliats', text: 'Fa anys que el bou i la mula es passen pistes d’amagat. Doncs jo també sé fer parelles: a cadascú us he posat un aliat secret. Veureu què investiga i ell veurà què investigueu vosaltres. Qui és? Ah, això ja no.' },
+  { unlock: 'ask', text: 'S’ha glaçat el riu de paper de plata i el Pastor ha caigut de cul. M’he rigut tant que avui estic generós: tothom té una pregunta de sí o no de regal. Feu-la ara o guardeu-la.' },
+  { text: 'Els Reis s’han perdut amb el camell i m’han deixat les seves ordres secretes perquè les reparteixi. Ulls al mòbil abans de la propera trobada: qui compleixi la seva, net; qui no, caca al cap.' },
+  { unlock: 'aposta', text: 'Ha arribat el Tió i diu que només caga per a qui s’hi juga alguna cosa. Obro les apostes: digueu qui creieu que s’amaga darrere la figura que vau triar. Qui l’encerti, ho sabrà tothom el dia del sopar.' },
+  { unlock: 'ask', text: 'Queden pocs dies i fa pena veure-us tan perduts. Última finestreta: una pregunta de sí o no per a tothom. Penseu-la bé, que no n’hi haurà més.' },
+  { text: 'Demà giro el pessebre a mitges: cadascú sabrà a qui regala. Qui no hagi endevinat res, que no ploriqui. I qui ho hagi endevinat, que calli fins al sopar.' },
 ];
 
 // Epíleg: el que diu el Caganer quan es gira el pessebre (el dia del sopar)
@@ -145,4 +152,42 @@ export const AVISOS = [
   { g: 'general', t: '🍽️ Falten {dies} dies pel sopar', b: 'I encara no saps qui s’amaga darrere la teva figura? Investiga, que el temps vola.' },
   { g: 'general', t: '🎁 I el regal, què?', b: 'Falten {dies} dies, {nom}. Si penses regalar mitjons, almenys que siguin de Nadal.' },
   { g: 'general', t: '🤫 Corre un rumor', b: 'Diuen que algú ja sap qui s’amaga darrere la seva figura. I tu, {nom}, ho saps o vas més perdut que el Pastor?' },
+];
+
+// Banc de preguntes: l'organitzador en tria les que vulgui (i les pot editar abans d'afegir-les).
+// Com més diguin de cadascú, millor: són les pistes per endevinar qui s'amaga darrere cada figura.
+const o = (...xs) => xs.map(x => { const [e, t, pose] = x.split('|'); return { e, t, ...(pose ? { pose } : {}) }; });
+export const QBANK = [
+  ...DEFAULT_QS,
+  { kind: 'opcions', q: 'Què fas el dia de Nadal després de dinar?', opts: o('🛋️|Migdiada al sofà', '🃏|Partida de cartes', '🍾|Continuo la festa', '🏃|Fujo de la família') },
+  { kind: 'opcions', q: 'El teu tió caga…', opts: o('🍬|Torrons', '🧦|Mitjons', '🪨|Carbó, que m’ho mereixo', '💸|Bitllets') },
+  { kind: 'opcions', q: 'Com et lleves el 1 de gener?', opts: o('🏃|Fent esport, any nou vida nova', '🤕|Amb ressaca de campionat', '🍽️|Ja pensant en el dinar', '🫠|No em llevo|terra') },
+  { kind: 'opcions', q: 'Quin és el teu paper a la cuina?', opts: o('👨‍🍳|Xef de veritat', '🍷|El que obre el vi', '🧽|El que renta plats', '🥡|El que demana a domicili') },
+  { kind: 'opcions', q: 'On series a les 4 de la matinada d’un dissabte?', opts: o('🛏️|Dormint com un tronc', '💃|A la pista', '🥙|Al kebab', '📺|Mirant sèries al llit') },
+  { kind: 'opcions', q: 'Quin vici no confessaries mai?', opts: o('🍫|Xocolata a les fosques', '📱|TikTok fins a les 3', '🛍️|Comprar coses que no necessito', '🎤|Cantar a la dutxa') },
+  { kind: 'opcions', q: 'Si fossis un plat de Nadal…', opts: o('🍲|Escudella', '🥟|Canelons', '🍗|Pollastre farcit', '🍰|Les postres') },
+  { kind: 'opcions', q: 'Com arribes als sopars?', opts: o('⏰|Puntual com un rellotge', '🐢|Mitja hora tard', '🍾|Amb una ampolla', '🫥|Amb les mans buides') },
+  { kind: 'opcions', q: 'Les teves vacances ideals', opts: o('🏖️|Platja i gandulejar', '🏔️|Muntanya i caminar', '🏙️|Ciutat i museus', '🛋️|A casa, que s’hi està bé') },
+  { kind: 'opcions', q: 'Quin animal del pessebre series?', opts: o('🐂|El bou, tranquil', '🫏|La mula, tossut', '🐑|L’ovella, segueixo el grup', '🐓|El gall, faig soroll') },
+  { kind: 'opcions', q: 'Si et fes famós/famosa, seria per…', opts: o('📺|Un reality', '⚽|L’esport', '🎵|Cantar', '🤦|Un vídeo viral fent el ridícul') },
+  { kind: 'opcions', q: 'Què et treu de polleguera?', opts: o('🐌|Que la gent camini lent', '📢|Els àudios llargs', '🍽️|Que mengin del meu plat', '⏰|La impuntualitat') },
+  { kind: 'opcions', q: 'Com et fan una foto de grup?', opts: o('😁|Somriure perfecte', '🙈|Sempre amb els ulls tancats', '🤪|Fent el burro', '📸|Jo sóc qui la fa') },
+  { kind: 'opcions', q: 'Torrons o neules?', opts: o('🍫|Torró de xocolata', '🥜|Torró dur', '🍦|Torró de Xixona', '🥢|Neules, i que no en quedin') },
+  { kind: 'veu', q: 'Canta un tros de nadala com si fossis a un càsting.', opts: [] },
+  { kind: 'veu', q: 'Fes el soroll que fas quan et despertes.', opts: [] },
+  { kind: 'veu', q: 'Explica la teva pitjor cagada de l’any (sense noms!).', opts: [] },
+  { kind: 'veu', q: 'Fes un brindis per l’any nou en 15 segons.', opts: [] },
+  { kind: 'veu', q: 'Imita un animal del pessebre.', opts: [] },
+  { kind: 'veu', q: 'Digues «bon Nadal» amb l’accent més estrany que sàpigues.', opts: [] },
+  { kind: 'veu', q: 'Explica la teva recepta estrella com si fossis a la tele.', opts: [] },
+  { kind: 'veu', q: 'Riu tan fort com puguis.', opts: [] },
+  { kind: 'text', q: 'El pitjor regal que t’han fet mai (sense dir de qui).', opts: [] },
+  { kind: 'text', q: 'Una cançó que et posa a ballar sí o sí.', opts: [] },
+  { kind: 'text', q: 'L’última cosa que vas buscar al mòbil.', opts: [] },
+  { kind: 'text', q: 'Un propòsit d’any nou que no compliràs.', opts: [] },
+  { kind: 'text', q: 'La teva pel·li o sèrie de Nadal preferida.', opts: [] },
+  { kind: 'text', q: 'Una paraula que dius massa.', opts: [] },
+  { kind: 'text', q: 'Quin emoji fas servir més?', opts: [] },
+  { kind: 'text', q: 'Què demanaries als Reis si no hi hagués límit?', opts: [] },
+  { kind: 'text', q: 'El teu plat preferit de la iaia.', opts: [] },
 ];
