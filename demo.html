@@ -87,7 +87,11 @@ const launchWhere = async re => { await adm('preguntes'); const f = d => [...d.q
 const reqOf = i => `.req:has(img[src="fig/${SIM.figOf(i)}.webp"])`;
 async function bielAsks(q) {
   await tab(1, 'investiga'); await typeIn(1, '[data-form="ask"] input', q); await tap(1, '[data-form="ask"] button');
-  if (SIM.targetIs(1, 0)) { await tab(0, 'pessebre'); top(0); await tap(0, '[data-act="reply"]'); } else await sl(3500);
+  if (SIM.targetIs(1, 0)) { // l'Anna contesta; si té una pregunta del Caganer pendent, primer la respon (surt abans a la bombolla)
+    await tab(0, 'pessebre'); top(0);
+    for (let k = 0; k < 6 && !D(0).querySelector('[data-act="reply"]'); k++) { D(0).querySelector('[data-act="ans"]')?.click(); await sl(900); }
+    await tap(0, '[data-act="reply"]');
+  } else await sl(3500);
   await tab(1, 'investiga'); await show(1, '.qa');
 }
 // prepara una partida ja començada (fa tots els passos de l'inici)
