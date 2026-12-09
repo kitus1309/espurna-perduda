@@ -95,8 +95,8 @@ async function startGame() {
   SIM.quiet(false);
   if (SIM.status() !== 'lobby') { SIM.reset(); F.forEach(f => f.contentWindow.postMessage('reset', '*')); await sl(1500); }
   for (let k = 0; k < 10; k++) { for (const i of [0, 1]) { const b = [...D(i).querySelectorAll('button')].find(x => /Següent|Entesos/.test(x.textContent)); b?.click(); } await sl(250); }
-  for (let k = 0; k < 16 && SIM.status() !== 'playing'; k++) {
-    SIM.auto(0); SIM.auto(1); await sl(700);
+  for (let k = 0; k < 30 && SIM.status() !== 'playing'; k++) {
+    for (let j = 0; j < 6; j++) SIM.auto(j); await sl(700);
     for (const i of [0, 1]) D(i).querySelectorAll('[data-act="onboarded"]').forEach(b => b.click());
     D(0).querySelector('[data-act^="adm-"]')?.click(); await sl(700);
   }
