@@ -155,3 +155,4 @@ img{max-width:100%;height:auto}
 .opick{list-style:none;padding:0;margin:0;display:grid;gap:8px}.opick li{display:grid;grid-template-columns:40px 1fr;gap:8px;align-items:center}.opick select{width:100%;margin-top:2px}
 .allyform{display:grid;gap:8px;margin-top:10px}.allyform select{width:100%}.allyform .btn{justify-self:end}
 .rlabel{display:block;margin:6px 0;flex-basis:100%}.rlabel select{width:100%;margin-top:4px}
+.ntf-prev{display:flex;gap:10px;align-items:flex-start;background:#f5f7ff;color:#1b1b2b;border-radius:16px;padding:10px 12px;box-shadow:0 4px 14px #0004;font-size:14px;line-height:1.35}.ntf-prev img{border-radius:8px;flex:none}

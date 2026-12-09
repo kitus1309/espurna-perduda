@@ -128,3 +128,21 @@ export const WISH = {
   sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
   colors: ['Vermell', 'Blau', 'Verd', 'Groc', 'Negre', 'Blanc', 'Rosa', 'Lila', 'Taronja', 'Marró', 'Gris'],
 };
+
+// Avisos que l'organitzador pot enviar (es poden editar abans d'enviar-los).
+// Comodins: {nom} figura de qui el rep · {pendents} preguntes que li falten · {pregunta} l'última pregunta
+// {respostes} quants l'han contestat · {queden} quants no · {total} quantes figures · {dies} dies pel sopar
+export const AVISOS = [
+  { g: 'recorda', t: '🔔 Ep, {nom}!', b: 'Tens preguntes sense contestar ({pendents}). Què passa, que t’has quedat encallat a la menjadora?' },
+  { g: 'recorda', t: '💩 El Caganer t’està mirant', b: '{nom}, et veig des de darrere la roca i encara no has contestat. No em facis fer força, que ja en faig prou.' },
+  { g: 'recorda', t: '📜 Telegrama urgent', b: 'STOP. {nom} NO HA CONTESTAT. STOP. EL CAGANER S’IMPACIENTA. STOP. CONTESTA «{pregunta}». STOP.' },
+  { g: 'recorda', t: '🐌 Més lent que el Bou', b: '{nom}, fins i tot el Bou ja ha contestat, i això que rumia amb les quatre potes. Au, espavila!' },
+  { g: 'recorda', t: '🌦️ El temps del Caganer', b: 'Previsió per a {nom}: núvols de vergonya i ruixats de caca si avui no contestes.' },
+  { g: 'recompte', t: '📊 Recompte del Caganer', b: 'Ja han contestat {respostes} de {total}. Queden {queden} figures fent el gandul. Ja sabeu qui sou.' },
+  { g: 'recompte', t: '📰 Última hora al pessebre', b: '{respostes} figures ja han parlat i {queden} encara callen. Fonts properes al Caganer diuen que el tron no s’esperarà gaire.' },
+  { g: 'recompte', t: '🏁 Cursa de la pregunta', b: 'Va {respostes} a {queden}! Qui falta, que s’afanyi: «{pregunta}»' },
+  { g: 'general', t: '🎄 Bon dia, pessebre!', b: 'El Caganer s’ha llevat amb ganes de marro. Obre l’app, que hi ha novetats.' },
+  { g: 'general', t: '🍽️ Falten {dies} dies pel sopar', b: 'I encara no saps qui s’amaga darrere la teva figura? Investiga, que el temps vola.' },
+  { g: 'general', t: '🎁 I el regal, què?', b: 'Falten {dies} dies, {nom}. Si penses regalar mitjons, almenys que siguin de Nadal.' },
+  { g: 'general', t: '🤫 Corre un rumor', b: 'Diuen que algú ja sap qui s’amaga darrere la seva figura. I tu, {nom}, ho saps o vas més perdut que el Pastor?' },
+];
