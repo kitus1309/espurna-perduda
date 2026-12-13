@@ -44,7 +44,7 @@ let S = null, A = null, tab = LS.get('tab', 'pessebre'), view = null, step = 0, 
 // ---------- utilitats ----------
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 3200); }
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), Math.max(3200, m.length * 60)); }
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const playing = () => S?.game.status === 'playing';
@@ -764,7 +764,11 @@ document.addEventListener('click', async e => {
     case 'rec-send': if (recUrl) { const u = recUrl; recUrl = null; await sendAnswer(recQ, u); } break;
     case 'listen': { const src = await api('pes_audio', { p_token: token, p_figure: f, p_qdef: +t.dataset.q }).catch(() => null); play(src, !!t.dataset.sq); break; }
     case 'put': putKind = t.dataset.k || null; render(); break;
-    case 'victim': { const txt = $('#rumor')?.value; await act('pes_putada', { p_token: token, p_kind: putKind, p_figure: f, p_text: txt || null }, 'Putada feta. Mua-ha-ha!'); putKind = null; render(); break; }
+    case 'victim': {
+      const txt = $('#rumor')?.value, k = putKind, r = await act('pes_putada', { p_token: token, p_kind: k, p_figure: f, p_text: txt || null }, k === 'robar' ? null : 'Putada feta. Mua-ha-ha!');
+      if (k === 'robar' && r) toast(r === 'ROBADA' ? `Pregunta robada a ${figl(f)}! Ara en tens una més. Mua-ha-ha! 🦹` : `${fig(f).name} no tenia cap pregunta per fer. T’has quedat amb les mans buides! 🤷`);
+      putKind = null; render(); break;
+    }
     case 'demo-photo': act('pes_rescue', { p_token: token, p_photo: 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="280"><rect width="400" height="280" fill="#f3efe6"/><circle cx="200" cy="115" r="62" fill="#e8c4a0"/><circle cx="178" cy="100" r="7" fill="#333"/><circle cx="222" cy="100" r="7" fill="#333"/><path d="M128 135 q72 110 144 0 q-8 78 -72 88 q-64 -10 -72 -88z" fill="#fff"/><text x="200" y="265" font-size="18" text-anchor="middle" font-family="sans-serif">Barba d’escuma (foto de prova)</text></svg>'))) }, 'Foto enviada! Ara vota el grup.'); break;
     case 'vote': act('pes_vote', { p_token: token, p_attack: +id, p_yes: t.dataset.y === '1' }, 'Vot comptat.'); break;
     case 'order': act('pes_order_done', { p_token: token, p_done: t.dataset.done === '1' }, t.dataset.done === '1' ? 'Molt bé!' : 'Caca al cap! 💩'); break;

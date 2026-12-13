@@ -126,6 +126,7 @@ export const PUTADES = [
   { id: 'rumor', e: '🗣️', title: 'Rumor fals', text: 'Escriu un rumor que sortirà al costat de la seva figura.' },
   { id: 'esquirol', e: '🐿️', title: 'Veu d’esquirol', text: 'Els seus àudios sonaran amb veu d’esquirol durant 24 hores.' },
   { id: 'caca', e: '💩', title: 'Caca al cap', text: 'Perquè sí. Durant 24 hores.' },
+  { id: 'robar', e: '🦹', title: 'Roba una pregunta', text: 'Li prens una pregunta de sí o no… si en té. Si no en té cap, et quedes amb les mans buides.' },
 ];
 // Reptes de rescat: fotos que NO delatin qui ets (res de cares, mans ni coses de casa reconeixibles)
 export const RESCATS = [

@@ -121,10 +121,19 @@ export function createSim() {
     if (!th || g.status !== 'playing') fail('NO_TRON');
     const t = byFig(figure) || fail('NO_PERMIS');
     if (kind === 'rumor' && !String(text || '').trim()) fail('BUIT');
+    if (t.id === me.id || !['bloqueig', 'rumor', 'esquirol', 'caca', 'robar'].includes(kind)) fail('NO_PERMIS');
+    if (kind === 'robar') {
+      const res = t.askCredits > 0 ? 'ROBADA' : 'BUIDA', a = { id: ++seq, t: Date.now(), from: me.id, target: t.id, kind, text: res, photo: null, status: 'resolved' };
+      attacks.push(a); th.used = true;
+      if (res === 'ROBADA') { t.askCredits--; me.askCredits++; say(`El Caganer ha atacat ${figl(t.figure)}: li han robat una pregunta de sí o no. Lladres al pessebre!`, a.id); }
+      else say(`Algú ha intentat robar una pregunta a ${figl(t.figure)}… però no en tenia cap. Quin ridícul, ha, ha!`, a.id);
+      return res;
+    }
     const a = { id: ++seq, t: Date.now(), from: me.id, target: t.id, kind, text: kind === 'rumor' ? text.trim().slice(0, 140) : kind === 'bloqueig' ? (qdefs.find(q => q.id === th.qdef)?.rescat || pick(RESCATS)) : null, photo: null, status: kind === 'bloqueig' ? 'active' : 'resolved' };
     attacks.push(a); th.used = true;
     if (kind === 'caca') t.poop_until = Date.now() + 864e5;
     say(`El Caganer ha atacat ${figl(t.figure)}: ${{ bloqueig: 'bloqueig fins que superi un repte!', rumor: `diuen que… «${a.text}»`, esquirol: 'veu d’esquirol durant 24 hores.', caca: 'caca al cap durant 24 hores.' }[kind]}`, a.id);
+    return 'FET';
   }
   // passades 24 h guanya l'opció amb més vots; empat o cap vot = lliure (com al servidor)
   function closeVotes() {
