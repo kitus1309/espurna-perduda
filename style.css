@@ -164,3 +164,4 @@ img{max-width:100%;height:auto}
 /* l'iPhone fa zoom si un camp té la lletra de menys de 16 px: ni zoom en escriure ni amb doble toc */
 input,textarea,select{font-size:16px!important}
 html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+.ptable li{display:grid;grid-template-columns:1.6fr .6fr 1fr .7fr;gap:6px;align-items:center}.ptable li span:first-child{display:flex;align-items:center;gap:6px}

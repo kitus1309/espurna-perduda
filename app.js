@@ -580,7 +580,21 @@ function askAdminCard() {
       <form data-form="req-no" data-id="${r.id}"><label class="small">O que el Caganer li digui que no:</label>
         <select name="pick" aria-label="Resposta del Caganer">${CAGANER_NO.map((t, i) => `<option ${i === r.id % CAGANER_NO.length ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
         <input name="own" maxlength="200" placeholder="…o escriu-la tu" aria-label="Resposta pròpia del Caganer">
-        <button class="btn sm ghost" style="margin-top:6px">El Caganer diu que no</button></form></div>`).join('') : '<p class="small muted" style="margin-top:10px">Ara mateix ningú no demana res.</p>'}</div>`;
+        <button class="btn sm ghost" style="margin-top:6px">El Caganer diu que no</button></form></div>`).join('') : '<p class="small muted" style="margin-top:10px">Ara mateix ningú no demana res.</p>'}</div>
+  ${personalCard()}`;
+}
+// Recompte de preguntes personals per figura: fetes, contestades i per fer. Mai no surt a qui s'han fet.
+function personalCard() {
+  const figs = A.players.filter(p => p.figure), list = A.personal || [];
+  const tot = figs.reduce((t, p) => ({ asked: t.asked + (p.asked || 0), ans: t.ans + (p.askAnswered || 0), left: t.left + (p.credits || 0) }), { asked: 0, ans: 0, left: 0 });
+  return `<div class="card"><h3>📊 Qui n’ha fet i quantes</h3>
+    <p class="small muted">Fetes: les que ha enviat. Contestades: les que ja li han respost. Per fer: les que té guardades.</p>
+    <ul class="tasks ptable"><li class="small muted"><span>Figura</span><span>Fetes</span><span>Contestades</span><span>Per fer</span></li>
+    ${figs.map(p => `<li><span>${img(p.figure, 'av')} ${esc(fig(p.figure).name)}</span><span>${p.asked || 0}</span><span>${p.asked ? `${p.askAnswered || 0}${p.asked > (p.askAnswered || 0) ? ` <i class="small muted">(${p.asked - (p.askAnswered || 0)} esperant)</i>` : ' ✓'}` : '—'}</span><span>${p.credits ? `❓${p.credits}` : '—'}</span></li>`).join('')}
+    <li><b>Total</b><b>${tot.asked}</b><b>${tot.ans}</b><b>${tot.left}</b></li></ul>
+    ${list.length ? `<details><summary class="small">Mostra el text de les preguntes (${list.length})</summary>
+      <p class="hint">Compte: si tu també jugues, aquí pots reconèixer les que t’han fet a tu i saber quina figura et regala.</p>
+      <ul class="tasks">${list.map(q => `<li style="display:block">${img(q.figure, 'av')} <b>${esc(fig(q.figure).name)}</b>: «${esc(q.q)}» → ${q.a ? `<b>${esc(q.a)}</b>` : '<i class="small muted">encara no contestada</i>'}</li>`).join('')}</ul></details>` : ''}</div>`;
 }
 // Ordres secretes: la teva llista (exemples editables) i quina ordre va a cada figura
 const orderLib = () => LS.get('orderLib', null) || LS.get('orderList', ORDRES.join('\n')).split('\n').map(x => x.trim()).filter(Boolean);
