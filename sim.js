@@ -18,6 +18,7 @@ const id = () => Math.random().toString(36).slice(2, 10);
 
 export function createSim() {
   let story;
+  let contests = [];
   let g, P, answers, thrones, attacks, votes, orders, questions, alliances, msgs, feed, seq, qdefs, batch, askReqs;
   const subs = new Set();
   const DAY = 864e5;
@@ -35,6 +36,7 @@ export function createSim() {
   function reset() {
     qdefs = DEFAULT_QS.map((q, i) => ({ id: i + 1, ...q, opts: q.opts.map(o => ({ ...o })), launchedAt: null, throne: true })); seq = 100; batch = 0;
     story = HISTORIA.map((h, i) => ({ id: 500 + i, text: h.text, unlock: h.unlock || null, told: false }));
+    contests = [];
     answers = []; thrones = []; attacks = []; votes = []; orders = []; questions = []; alliances = []; msgs = []; feed = []; askReqs = [];
     g = { name: 'La colla (simulació)', code: 'DEMO1', status: 'lobby', features: {}, date: new Date(Date.now() + 25 * 864e5).toISOString().slice(0, 10) };
     P = [...HUMANS.map((h, i) => ({ id: 'h' + i, token: 'h' + i, name: h.name, figure: null, prefer: h.fig, bot: null })),
@@ -117,8 +119,9 @@ export function createSim() {
     return true;
   }
   function doPutada(me, kind, figure, text) {
-    const th = thrones.find(t => t.player === me.id && !t.used);
+    const th = thrones.find(t => t.player === me.id && !t.used && t.qdef != null) || thrones.find(t => t.player === me.id && !t.used);
     if (!th || g.status !== 'playing') fail('NO_TRON');
+    if (th.only && kind !== th.only) fail('NOMES_ROBAR');
     const t = byFig(figure) || fail('NO_PERMIS');
     if (kind === 'rumor' && !String(text || '').trim()) fail('BUIT');
     if (t.id === me.id || !['bloqueig', 'rumor', 'esquirol', 'caca', 'robar'].includes(kind)) fail('NO_PERMIS');
@@ -160,12 +163,17 @@ export function createSim() {
   const allyCount = p => alliances.filter(a => ([a.a, a.b].includes(p.id) && a.status === 'accepted') || (a.a === p.id && a.status === 'pending')).length;
   const allySees = (me, p) => !!g.features.aliats && alliances.some(a => a.status === 'accepted' && [a.a, a.b].includes(me.id) && byId(a.a === me.id ? a.b : a.a).target === p.id);
   function lastOrder(p) { const o = orders.filter(o => o.player === p.id).sort((a, b) => b.batch - a.batch)[0]; return o ? { text: o.text, done: o.done ?? null } : null; }
+  // concurs del tron: foto per a un repte, es vota sense saber de qui és, i qui guanya seu al tron només per robar
+  const curContest = () => [...contests].reverse().find(c => c.status !== 'anulat');
+  const botPhoto = n => 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="hsl(${n * 67 % 360},55%,80%)"/><text x="200" y="210" font-size="120" text-anchor="middle">${['🧦', '🎄', '⛄', '🦌', '🎁', '🕯️'][n % 6]}</text><text x="200" y="370" font-size="20" text-anchor="middle" font-family="sans-serif">Foto d’un robot</text></svg>`)));
+  function contestPhoto(me, photo) { const c = curContest(); if (!c || c.status !== 'fotos' || !me.figure) fail('ENCARA_NO'); const old = c.photos.find(x => x.player === me.id); if (old) old.photo = photo; else c.photos.push({ id: ++seq, player: me.id, photo }); }
+  function contestVote(me, pid) { const c = curContest(); if (!c || c.status !== 'vota') fail('ENCARA_NO'); const ph = c.photos.find(x => x.id === pid) || fail('NO_PERMIS'); if (ph.player === me.id) fail('LA_TEVA_FOTO'); c.votes = c.votes.filter(v => v.voter !== me.id); c.votes.push({ voter: me.id, photo: pid }); }
   function state(me) {
     const tgt = byId(me.target), santa = P.find(p => p.target === me.id), req = askReqs.filter(x => x.player === me.id).at(-1);
     return {
       me: { id: me.id, name: me.name, figure: me.figure, targetFigure: tgt?.figure || null, wish: me.wish, guess: me.guess, poop: poop(me), blocked: blocked(me),
         block: (() => { const a = [...attacks].reverse().find(a => a.target === me.id && a.kind === 'bloqueig' && a.status === 'active'); return a ? { id: a.id, photo: !!a.photo, rescat: a.text } : null; })(),
-        throne: (() => { const t = thrones.find(t => t.player === me.id && !t.used); return t ? { qdef: t.qdef, used: false } : null; })(),
+        throne: (() => { const t = thrones.find(t => t.player === me.id && !t.used); const q = thrones.find(t => t.player === me.id && !t.used && t.qdef != null) || t; return q ? { qdef: q.qdef, used: false, ...(q.only ? { only: q.only } : {}) } : null; })(),
         askCredits: me.askCredits, notif: { ...(me.notif || {}) }, askReq: req ? { id: req.id, status: req.status, reply: req.reply || null } : null,
         order: lastOrder(me) },
       game: { ...g, players: P.length, withFigure: P.filter(p => p.figure).length, picked: P.filter(p => p.target).length },
@@ -188,6 +196,8 @@ export function createSim() {
       alliances: alliances.filter(a => (a.a === me.id || a.b === me.id) && a.status !== 'declined').map(a => { const o = byId(a.a === me.id ? a.b : a.a);
         return { id: a.id, status: a.status, mine: a.a === me.id, other: o.figure, targetFigure: a.status === 'accepted' && g.features.aliats ? byId(o.target)?.figure || null : null,
           msgs: msgs.filter(m => m.al === a.id && a.status === 'accepted').map(m => ({ me: m.from === me.id, body: m.body, at: m.at || '' })) }; }),
+      contest: (() => { const c = curContest(); if (!c || (c.status === 'fet' && c.closed < Date.now() - 2 * DAY)) return null;
+        return { id: c.id, text: c.text, status: c.status, sent: c.photos.some(x => x.player === me.id), myVote: c.votes.find(v => v.voter === me.id)?.photo ?? null, photos: c.photos.length, won: c.wins.includes(me.id) }; })(),
       roster: P.filter(p => p.id !== me.id).map(p => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)),
       push: false,
       confirm: ['confirmed', 'revealed'].includes(g.status) && tgt ? { name: tgt.name, wish: tgt.wish, correct: me.guess === tgt.id } : null,
@@ -216,6 +226,34 @@ export function createSim() {
     pes_ally_respond: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.b === me.id && x.status === 'pending') || fail('NO_PERMIS'); if (a.p_accept && allyCount(me) >= MAX_ALLIES) fail('MASSA_ALIATS'); al.status = a.p_accept ? 'accepted' : 'declined'; },
     pes_ally_say: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.status === 'accepted') || fail('NO_PERMIS'); if (!String(a.p_body || '').trim()) fail('BUIT'); msgs.push({ al: al.id, from: me.id, at: new Date().toISOString(), body: a.p_body.trim().slice(0, 600) });
       const other = byId(al.a === me.id ? al.b : al.a); if (other.bot) later(2500, () => msgs.push({ al: al.id, from: other.id, at: new Date().toISOString(), body: pick(['Interessant…', 'Jo diria que és en Dani.', 'Apuntat!', 'No et refiïs del Dimoni Bo.']) })); },
+    pes_admin_contest_start: a => {
+      if (g.status !== 'playing') fail('ENCARA_NO'); if (!String(a.p_text || '').trim()) fail('BUIT'); const c0 = curContest(); if (c0 && ['fotos', 'vota'].includes(c0.status)) fail('JA_HI_HA_CONCURS');
+      const c = { id: ++seq, text: a.p_text.trim().slice(0, 300), status: 'fotos', photos: [], votes: [], wins: [], closed: 0 }; contests.push(c);
+      say(`🏆 Concurs del tron! Qui faci la millor foto seurà al meu tron i podrà robar una pregunta a qui vulgui. El repte: «${c.text}»`, null, 'concurs');
+      P.filter(p => p.bot).forEach((b, i) => later(2500 + i * 1500, () => { if (c.status === 'fotos') contestPhoto(b, botPhoto(i)); }));
+    },
+    pes_contest_photo: a => { const p = String(a.p_photo || ''); if (!p.startsWith('data:image/')) fail('BUIT'); contestPhoto(byTok(a.p_token), p); },
+    pes_contest_vote: a => contestVote(byTok(a.p_token), a.p_photo),
+    pes_contest_photos: a => { const me = byTok(a.p_token), c = curContest(); if (!c || !['vota', 'fet'].includes(c.status)) return [];
+      return [...c.photos].sort((x, y) => (x.id * 7919 % 101) - (y.id * 7919 % 101)).map(p => ({ id: p.id, photo: p.photo, mine: p.player === me.id,
+        votes: c.status === 'fet' ? c.votes.filter(v => v.photo === p.id).length : null, figure: c.status === 'fet' && c.wins.includes(p.player) ? byId(p.player).figure : null })); },
+    pes_admin_contest_next: () => {
+      const c = curContest(); if (!c || !['fotos', 'vota'].includes(c.status)) fail('NO_PERMIS');
+      if (c.status === 'fotos') {
+        if (c.photos.length < 2) fail('POQUES_FOTOS'); c.status = 'vota';
+        say('🏆 Concurs del tron: s’han acabat les fotos. A votar! No sabeu de qui és cada foto, i la vostra no la podeu votar.', null, 'concurs');
+        P.filter(p => p.bot).forEach((b, i) => later(3000 + i * 1500, () => { const opts = c.photos.filter(x => x.player !== b.id); if (c.status === 'vota' && opts.length) contestVote(b, pick(opts).id); }));
+        return;
+      }
+      c.status = 'fet'; c.closed = Date.now();
+      const cnt = ph => c.votes.filter(v => v.photo === ph.id).length, mx = Math.max(0, ...c.photos.map(cnt));
+      if (!mx) { say('🏆 Concurs del tron: ningú no ha votat, així que el tron es queda buit. Mandrosos!', null, 'concurs'); return; }
+      c.wins = c.photos.filter(ph => cnt(ph) === mx).map(ph => ph.player);
+      c.wins.forEach(w => thrones.push({ qdef: null, player: w, used: false, only: 'robar', contest: c.id }));
+      const names = c.wins.map(w => figl(byId(w).figure)).join(' i '), one = c.wins.length === 1;
+      say(`🏆 Concurs del tron: ${one ? `ha guanyat ${names}` : `empat! Han guanyat ${names}`} amb ${mx} ${mx === 1 ? 'vot' : 'vots'}. ${one ? 'Seu' : 'Seuen'} al meu tron i ${one ? 'pot' : 'poden'} robar una pregunta a qui vulgui. Amagueu-les!`, null, 'concurs');
+    },
+    pes_admin_contest_cancel: () => { const c = curContest(); if (!c || !['fotos', 'vota'].includes(c.status)) fail('NO_PERMIS'); c.status = 'anulat'; say('🏆 El concurs del tron s’ha anul·lat. Ja en farem un altre.', null, 'concurs'); },
     pes_wish: a => { byTok(a.p_token).wish = a.p_wish; },
     pes_guess: a => { const me = byTok(a.p_token); if (g.status !== 'playing' || !g.features.aposta) fail('ENCARA_NO'); me.guess = a.p_player; },
     pes_save_push: () => {},
@@ -228,6 +266,7 @@ export function createSim() {
         players: (g.status === 'lobby' ? P : [...P].sort((x, y) => fig(x.figure).name.localeCompare(fig(y.figure).name))).map(p => ({ id: p.id, name: g.status === 'lobby' ? p.name : null, figure: g.status === 'lobby' ? null : p.figure, hasFigure: !!p.figure, picked: !!p.target, answered: answers.filter(a => a.player === p.id && launched.some(q => q.id === a.qdef)).length, asked: questions.filter(q => q.asker === p.id).length, askAnswered: questions.filter(q => q.asker === p.id && q.a).length, push: !!p.bot, credits: p.askCredits })),
         qdefs: [...qdefs].sort((a, b) => (a.launchedAt || Infinity) - (b.launchedAt || Infinity) || a.id - b.id).map(q => ({ id: q.id, kind: q.kind, q: q.q, opts: q.opts, launched: !!q.launchedAt, throne: q.throne, rescat: q.rescat || null, throneTaken: thrones.some(t => t.qdef === q.id), answers: answers.filter(a => a.qdef === q.id).length })),
         personal: [...questions].reverse().map(q => ({ id: q.id, figure: byId(q.asker).figure, q: q.q, a: q.a || null })),
+        contest: (() => { const c = curContest(); return c ? { id: c.id, text: c.text, status: c.status, photos: c.photos.length, votes: c.votes.length, winners: c.wins.map(w => byId(w).figure) } : null; })(),
         askReqs: askReqs.filter(r => r.status === 'pending').map(r => ({ id: r.id, figure: byId(r.player).figure })),
         orders: batch ? { batch, done: last.filter(o => o.done === true).length, fail: last.filter(o => o.done === false).length, total: last.length } : { batch: null, total: 0 } };
     },
@@ -308,7 +347,7 @@ export function createSim() {
     async api(fn, args) {
       await new Promise(r => setTimeout(r, 60)); if (!H[fn]) fail('NO_PERMIS');
       const out = H[fn](args || {});
-      if (!['pes_state', 'pes_audio', 'pes_admin_state'].includes(fn)) setTimeout(changed, 0); // només avisa quan canvia alguna cosa
+      if (!['pes_state', 'pes_audio', 'pes_admin_state', 'pes_contest_photos'].includes(fn)) setTimeout(changed, 0); // només avisa quan canvia alguna cosa
       return out;
     },
     phase() { return g.status === 'lobby' ? 'Sala d’espera' : g.status === 'picking' ? 'Triant a cegues' : g.status === 'playing' ? 'En joc' : g.status === 'confirmed' ? 'Setmana de comprar regals' : 'Revelació'; },
@@ -332,6 +371,8 @@ export function createSim() {
     secret(i) { const t = byId(P[i].target); return t ? `${fig(t.figure).name} = ${t.name}` : '—'; },
     status: () => g.status,
     figOf: i => P[i].figure, quiet(v) { quiet = !!v; }, gentle(v) { gentle = !!v; }, targetIs: (i, j) => P[i].target === P[j].id, santaOf: i => P.findIndex(x => x.target === P[i].id),
+    // per a les escenes: els robots voten la foto de la persona i (perquè guanyi el concurs)
+    contestFavor(i) { const c = curContest(), ph = c?.photos.find(x => x.player === P[i].id); if (!ph || c.status !== 'vota') return; P.filter(b => b.bot).forEach(b => { c.votes = c.votes.filter(v => v.voter !== b.id); c.votes.push({ voter: b.id, photo: ph.id }); }); changed(); },
     // per a les escenes: un robot proposa aliança a la persona i
     botPropose(i) { const b = P.find(x => x.bot && !alliances.some(a => [a.a, a.b].includes(x.id) && [a.a, a.b].includes(P[i].id))); if (!b) return; alliances.push({ id: ++seq, a: b.id, b: P[i].id, status: 'pending' }); changed(); },
   };

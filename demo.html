@@ -36,7 +36,7 @@ header button.sc{background:#ffffff22;color:#fff}
   <span class="ph" id="phase">Sala d'espera</span>
   <button id="auto">Fes per ells el pas obligatori</button>
   <button id="vote">Prova una votació</button><button id="day" class="g">Passen 24 hores</button><button id="peek" class="g">Mostra els secrets</button><button id="reset" class="g">Torna a començar</button>
-  <span class="ph">Escenes:</span><button class="sc" data-sc="tot">🎬 Tot el joc</button><button class="sc" data-sc="preguntes">❓ Preguntes i pistes</button><button class="sc" data-sc="personal">🙋 Pregunta personal</button><button class="sc" data-sc="historia">📜 La història</button><button class="sc" data-sc="aliats">🤝 Aliats</button><button class="sc" data-sc="tron">👑 El tron</button><button class="sc" data-sc="ordres">🕵️ Ordres secretes</button>
+  <span class="ph">Escenes:</span><button class="sc" data-sc="tot">🎬 Tot el joc</button><button class="sc" data-sc="preguntes">❓ Preguntes i pistes</button><button class="sc" data-sc="personal">🙋 Pregunta personal</button><button class="sc" data-sc="historia">📜 La història</button><button class="sc" data-sc="aliats">🤝 Aliats</button><button class="sc" data-sc="tron">👑 El tron</button><button class="sc" data-sc="concurs">🏆 Concurs del tron</button><button class="sc" data-sc="ordres">🕵️ Ordres secretes</button>
   <a href="./" style="color:#fff">Surt</a>
 </header>
 <p class="help">Dos mòbils de la mateixa partida: a l'esquerra <b>l'Anna</b>, que organitza, i a la dreta <b>en Biel</b>. Les altres 4 persones (Carla, Dani, Elna i Fèlix) són robots que juguen sols. Els botons d'organitzador són al mòbil de l'Anna: a la sala d'espera, a baix de tot, i durant el joc a la pestanya ⚙️ Organitza.</p>
@@ -161,6 +161,16 @@ const SCENES = {
     ['Ja són aliats i parlen amb un <b>xat lliure</b>. En Biel l’estira de la llengua.', async () => { await typeIn(1, '[data-form="say"] input', 'Hola! Tu què investigues? 😇'); await tap(1, '[data-form="say"] button'); await sl(3500); await show(1, '.chat'); }],
     ['A sota hi ha el més important: <b>les pistes de la figura que investiga el seu aliat</b>… i és la d’en Biel! Ara ja sap qui li fa el regal. 👀', async () => { await show(1, '.sub'); }],
     ['<b>Resum:</b> cadascú tria fins a dos aliats, hi parla lliurement i en veu les pistes que investiga. Si encertes qui et regala, hi veuràs la teva pròpia cara. <i>Fi de l’escena.</i>', null],
+  ] },
+  concurs: { title: '🏆 Com funciona el concurs del tron', steps: [
+    ['Preparo una partida ja començada. Perquè hi hagi alguna cosa per robar, el Caganer regala una pregunta de sí o no a tothom.', async () => { await startGame(); await adm('preguntes'); await tap(0, '[data-act="ask-all"]'); await tap(0, '[data-act="ask-all"]'); }],
+    ['L’Anna va a «Organitza» → <b>🎛️ Més</b> → <b>🏆 Concurs del tron</b>, tria un repte de foto i el llança. Arriba a tothom amb un avís.', async () => { await adm('mes'); await tap(0, '[data-form="contest"] button'); }],
+    ['A en Biel li surt a la bombolla del Caganer. Fa la foto (aquí, una de prova). Els robots també n’envien.', async () => { await tab(1, 'pessebre'); top(1); await tap(1, '[data-act="demo-cphoto"]'); await tab(0, 'pessebre'); top(0); await tap(0, '[data-act="demo-cphoto"]'); await sl(9000); }],
+    ['Quan l’Anna vol, tanca les fotos i comença la votació. Ho veu a «Més»: quantes fotos han arribat.', async () => { await adm('mes'); await tap(0, '[data-act="contest-next"]'); await tap(0, '[data-act="contest-next"]'); }],
+    ['En Biel vota la millor foto. <b>No sap de qui és cap</b>, i la seva surt marcada «La teva» i no la pot votar.', async () => { await tab(1, 'pessebre'); top(1); await tap(1, '.cph[data-act="cvote"]'); await show(1, '.cgrid'); }],
+    ['Els robots voten (aquí els faig votar la foto d’en Biel). L’Anna tanca la votació: <b>qui té més vots seu al tron</b>. Si hi ha empat, hi seuen tots.', async () => { SIM.contestFavor(1); await sl(800); await adm('mes'); await tap(0, '[data-act="contest-next"]'); await tap(0, '[data-act="contest-next"]'); await tab(1, 'pessebre'); top(1); }],
+    ['En Biel ha guanyat! Però aquest tron <b>només serveix per robar una pregunta</b>. Tria a qui: si en té, se la queda; si no, mans buides.', async () => { await tap(1, `[data-act="victim"][data-fig="${SIM.figOf(0)}"]`); top(1); }],
+    ['A les notícies surt qui ha guanyat i, sota, les fotos amb els vots. <i>Fi de l’escena.</i>', async () => { await show(1, '.cgrid'); }],
   ] },
   tron: { title: '👑 Com funciona el tron', steps: [
     ['Preparo una partida ja començada. En aquesta escena els robots no responen, perquè en Biel guanyi el tron.', async () => { await startGame(); SIM.quiet(true); }],

@@ -1,4 +1,4 @@
-import { FIGURES, fig, figl, TUTORIAL, FEATURES, CAGANER_NO, HISTORIA, FINAL, RESCATS, ORDRES, PUTADES, WISH, AVISOS, UNLOCKS, QBANK } from './story.js';
+import { FIGURES, fig, figl, TUTORIAL, FEATURES, CAGANER_NO, HISTORIA, FINAL, RESCATS, CONCURSOS, ORDRES, PUTADES, WISH, AVISOS, UNLOCKS, QBANK } from './story.js';
 import { startRec, stopRec, recording, distort, play, photoDataUrl } from './audio.js';
 
 const SB = 'https://qzzgtmmvtqctpqhirqqv.supabase.co';
@@ -17,7 +17,7 @@ const ERR = {
   BLOQUEJAT: 'Estàs bloquejat! Supera el repte de rescat.', NO_TRON: 'No ets al tron.', JA_USAT: 'Ja has fet la putada.',
   SENSE_PREGUNTA: 'Ara no tens cap pregunta per fer.', JA_POTS: 'Ja pots fer una pregunta!', JA_DEMANAT: 'Ja ho has demanat. Espera que el Caganer et contesti.', JA_EXISTEIX: 'Ja sou aliats (o ja li ho has proposat).', MASSA_ALIATS: 'Ja tens dos aliats (o propostes enviades). No en pots tenir més.', MASSA_GRAN: 'L’arxiu és massa gran.',
   POCS: 'Calen com a mínim 3 persones.', FALTEN_FIGURES: 'Encara hi ha qui no ha triat la seva figura.', FALTEN_TRIES: 'Encara hi ha qui no ha triat a cegues.',
-  NO_ADMIN: 'No ets l’organitzador.',
+  NO_ADMIN: 'No ets l’organitzador.', JA_HI_HA_CONCURS: 'Ja hi ha un concurs en marxa.', POQUES_FOTOS: 'Calen com a mínim dues fotos per poder votar.', LA_TEVA_FOTO: 'La teva foto no te la pots votar, espavilat!', NOMES_ROBAR: 'El tron del concurs només serveix per robar una pregunta.',
   CALEN_OPCIONS: 'Posa com a mínim dues opcions, una per línia.', JA_TE_RESPOSTES: 'Ja l’ha respost algú: no es pot canviar.',
   JA_EXPLICAT: 'Aquest capítol ja l’ha explicat el Caganer.', SENSE_AVISOS: 'Primer activa els avisos en aquest mòbil.', JA_ACABAT: 'El joc ja s’ha acabat.', JA_LLANCADA: 'Aquesta pregunta ja està llançada.', JA_TE_TRON: 'Algú ja seu al tron d’aquesta pregunta.',
 };
@@ -71,6 +71,7 @@ async function load(force) {
     if (admin) { try { a = await api('pes_admin_state', { p_admin: admin }); } catch { a = null; } }
     // també es redibuixa si només canvia el que veu l'organitzador (p. ex. algú demana una pregunta)
     const changed = JSON.stringify([s, a]) !== JSON.stringify([S, A]); S = s; A = a;
+    await loadContestPhotos();
     const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || [...document.querySelectorAll('#app textarea, #app input:not([type=hidden])')].some(x => x.value && x.value !== x.defaultValue);
     if (force || (changed && !typing && !recording())) render();
   } catch (e) {
@@ -101,7 +102,7 @@ const KIND = {
   tron: { e: '👑', l: 'El tron', c: '#9b5de5' }, pregunta: { e: '📣', l: 'Pregunta del Caganer', c: '#3a86ff' },
   personal: { e: '❓', l: 'Pregunta personal', c: '#00a896' }, vota: { e: '🗳️', l: 'Votació', c: '#f77f00' },
   ordre: { e: '🕵️', l: 'Ordre secreta', c: '#2a9d4a' }, aliats: { e: '🤝', l: 'Aliats', c: '#d4a017' },
-  nou: { e: '✨', l: 'Novetat', c: '#e5488a' }, historia: { e: '📜', l: 'La història', c: '#c79a63' }, info: { e: '📰', l: 'El Caganer', c: '#8a94b8' },
+  nou: { e: '✨', l: 'Novetat', c: '#e5488a' }, historia: { e: '📜', l: 'La història', c: '#c79a63' }, concurs: { e: '🏆', l: 'Concurs del tron', c: '#ff8c42' }, info: { e: '📰', l: 'El Caganer', c: '#8a94b8' },
 };
 function feedKind(f) {
   const t = f.text;
@@ -244,6 +245,9 @@ function action() {
   const pq = pendingQs();
   if (pq.length) { const q = pq[0]; return { kind: 'pregunta', pose: q.kind === 'veu' ? 'caganer-radio' : 'caganer-riu', html: questionUI(q, pq.length) }; }
   if (me.throne && !me.throne.used) return { kind: 'tron', priv: true, pose: 'caganer-tron', html: putadaUI() };
+  const ct = S.contest;
+  if (ct?.status === 'fotos' && !ct.sent && playing()) return { kind: 'concurs', pose: 'caganer-riu', html: `<b>🏆 Concurs del tron!</b> Qui faci la millor foto seurà al meu tron i podrà robar una pregunta a qui vulgui. El repte:<p class="order">${esc(ct.text)}</p><p class="hint">⚠️ Que no se’t vegi la cara ni res que et delati: les fotos es voten sense saber de qui són.</p>${contestPhotoBtn()}` };
+  if (ct?.status === 'vota' && ct.myVote == null && contestPhotos.list.some(p => !p.mine)) return { kind: 'concurs', pose: 'caganer-riu', html: `<b>🏆 A votar!</b> Tria la foto que millor fa el repte «${esc(ct.text)}». No saps de qui és cap, i la teva no la pots votar.${contestGrid()}` };
   if (me.askReq?.status === 'denied' && LS.get('askSeen') !== me.askReq.id) return { kind: 'personal', priv: true, pose: 'caganer-riu', html: `Volies fer una pregunta personal. <b>Doncs mira:</b><p class="order">«${esc(me.askReq.reply)}»</p><button class="btn sm" data-act="ask-seen" data-id="${me.askReq.id}">Vale…</button>` };
   const pend = S.toReply.find(q => !q.a);
   if (pend) return { kind: 'personal', priv: true, pose: 'caganer-riu', html: `Ep, qui t’ha triat et vol tafanejar: <b>«${esc(pend.q)}»</b><div class="chips">${['Sí', 'No', 'Potser'].map(a => `<button class="chip" data-act="reply" data-id="${pend.id}" data-a="${a}">${a}</button>`).join('')}</div>` };
@@ -268,11 +272,13 @@ function questionUI(Q, left) {
       <details class="small" style="margin-top:8px"><summary>No puc gravar ara</summary><form data-form="radiotxt" data-q="${Q.id}" class="row"><input name="t" maxlength="140" required placeholder="Escriu-ho i el Caganer ho llegirà" style="flex:1"><button class="btn sm">Envia</button></form></details>`);
 }
 function putadaUI() {
+  const only = S.me.throne?.only;
+  if (only && putKind !== only) putKind = only;
   if (!putKind) return `<b>Collons, has guanyat el tron!</b> Va, fot-li una putada a algú:<div class="puts">${PUTADES.map(p => `<button class="put" data-act="put" data-k="${p.id}"><span>${p.e}</span><b>${esc(p.title)}</b><small>${esc(p.text)}</small></button>`).join('')}</div>`;
   const p = PUTADES.find(x => x.id === putKind);
-  return `<b>${p.e} ${esc(p.title)}</b>: a qui li fotem?${putKind === 'rumor' ? '<input id="rumor" maxlength="140" placeholder="Diuen que…" style="margin:8px 0">' : ''}
+  return `${only ? '<b>🏆 Has guanyat el concurs i seus al tron!</b> Però aquest tron només serveix per robar. ' : ''}<b>${p.e} ${esc(p.title)}</b>: a qui li fotem?${only ? ` <span class="small">${esc(p.text)}</span>` : ''}${putKind === 'rumor' ? '<input id="rumor" maxlength="140" placeholder="Diuen que…" style="margin:8px 0">' : ''}
     <div class="minigrid">${S.figures.filter(f => !f.mine).map(f => `<button class="mini-f" data-act="victim" data-fig="${esc(f.figure)}">${img(f.figure)}<span>${esc(fig(f.figure).name)}</span></button>`).join('')}</div>
-    <button class="btn sm ghost" data-act="put" data-k="">Enrere</button>`;
+    ${only ? '' : '<button class="btn sm ghost" data-act="put" data-k="">Enrere</button>'}`;
 }
 // «queden 5 h» fins a l'hora límit de la votació (24 h des de la foto)
 const voteLeft = v => { if (!v.deadline) return ''; const m = Math.max(0, Math.round((new Date(v.deadline) - Date.now()) / 6e4)); return m >= 60 ? `queden ${Math.round(m / 60)} h` : `queden ${m} min`; };
@@ -288,6 +294,43 @@ function rescueUI() {
   return `<b>🔒 Uix, t’han enxampat!</b> Quiet aquí fins que facis el repte i el grup et deixi anar:<p class="order">${esc(b?.rescat)}</p><p class="hint">⚠️ Que no se’t vegi la cara ni res que et delati (mans, roba, casa…). Si et reconeixen, tothom sabrà quina figura ets!</p>
     ${b?.photo ? `<span class="small">Foto enviada! El grup està votant: ${mine ? `${mine.yes} sí · ${mine.no} no (calen ${votesNeeded()} sí, ${voteLeft(mine)})` : 'esperant vots…'}</span>`
       : `<div class="row"><label class="btn sm">📷 Fes la foto<input type="file" accept="image/*" capture="environment" data-act="rescue" hidden></label>${SIM ? '<button class="btn sm ghost" data-act="demo-photo">Usa una foto de prova</button>' : ''}</div>`}`;
+}
+
+// ---------- Concurs del tron: foto per a un repte, es vota sense saber de qui és, i qui guanya pot robar una pregunta ----------
+let contestPhotos = { key: '', list: [] };
+async function loadContestPhotos() {
+  const c = S?.contest, key = c && ['vota', 'fet'].includes(c.status) ? `${c.id}:${c.status}` : '';
+  if (key === contestPhotos.key) return;
+  contestPhotos = { key, list: key ? await api('pes_contest_photos', { p_token: token }).catch(() => []) : [] };
+}
+const demoPhoto = label => 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="280"><rect width="400" height="280" fill="#f3efe6"/><circle cx="200" cy="115" r="62" fill="hsl(${Math.random() * 360 | 0},60%,70%)"/><text x="200" y="265" font-size="18" text-anchor="middle" font-family="sans-serif">${label}</text></svg>`)));
+const contestPhotoBtn = () => `<div class="row"><label class="btn sm">📷 ${S.contest?.sent ? 'Canvia la foto' : 'Fes la foto'}<input type="file" accept="image/*" capture="environment" data-act="cphoto" hidden></label>${SIM ? '<button class="btn sm ghost" data-act="demo-cphoto">Usa una foto de prova</button>' : ''}</div>`;
+function contestGrid() {
+  const c = S.contest, done = c.status === 'fet', list = done ? [...contestPhotos.list].sort((a, b) => b.votes - a.votes) : contestPhotos.list;
+  return `<div class="cgrid">${list.map(p => `<button class="cph ${c.myVote === p.id ? 'on' : ''} ${p.figure ? 'win' : ''}" ${done || p.mine ? 'disabled' : `data-act="cvote" data-id="${p.id}"`}>
+    <img src="${esc(p.photo)}" alt="Foto del concurs"><span>${done ? `${p.figure ? `🏆 ${esc(fig(p.figure).name)} · ` : ''}${p.votes} ${p.votes === 1 ? 'vot' : 'vots'}` : p.mine ? 'La teva' : c.myVote === p.id ? '✓ El teu vot' : 'Vota-la'}</span></button>`).join('')}</div>`;
+}
+function contestCard(inBubble) {
+  const c = S.contest; if (!c) return '';
+  const head = `<div class="card k" style="--k:${KIND.concurs.c}">${kindTag('concurs')}<h3>🏆 Concurs del tron</h3><p class="order">${esc(c.text)}</p>`;
+  if (c.status === 'fotos') return inBubble ? '' : `${head}<p class="small">${c.sent ? '✓ La teva foto ja hi és.' : 'Encara no has enviat la teva foto.'} De moment n’hi ha ${c.photos}. Quan l’organitzador ho digui, es vota.</p>${playing() ? contestPhotoBtn() : ''}</div>`;
+  if (c.status === 'vota') return inBubble ? '' : `${head}<p class="small">${c.myVote != null ? 'Ja has votat. Pots canviar el vot fins que es tanqui.' : 'Tria la millor foto. La teva no la pots votar.'}</p>${contestGrid()}</div>`;
+  return `${head}<p class="small">${c.won ? '<b>Has guanyat!</b> Seus al tron i pots robar una pregunta.' : 'Ja s’ha acabat. Així han quedat les fotos:'}</p>${contestGrid()}</div>`;
+}
+function contestAdminCard() {
+  if (!playing()) return '';
+  const c = A.contest, live = c && ['fotos', 'vota'].includes(c.status), n = A.players.filter(p => p.figure).length;
+  return `<div class="card k" style="--k:${KIND.concurs.c}"><h3>🏆 Concurs del tron</h3>
+    <p class="small muted">Tothom fa una foto per a un repte i després voten la millor, sense saber de qui és (la pròpia no es pot votar). Qui guanya seu al tron, però només pot <b>robar una pregunta</b>. Si hi ha empat, hi seuen tots els empatats.</p>
+    ${live ? `<p class="order">${esc(c.text)}</p>
+      <p class="credits">${c.status === 'fotos' ? `📷 ${c.photos} de ${n} fotos enviades` : `🗳️ ${c.votes} de ${n} vots`}</p>
+      <div class="row"><button class="btn sm" data-act="contest-next">${armed === 'contest-next' ? 'Segur? Toca de nou' : c.status === 'fotos' ? 'Tanca les fotos i a votar' : 'Tanca la votació i dona el tron'}</button>
+      <button class="btn sm ghost" data-act="contest-cancel">${armed === 'contest-cancel' ? 'Segur?' : 'Anul·la’l'}</button></div>`
+    : `${c?.status === 'fet' ? `<p class="small">Últim concurs: ${c.winners.length ? `ha guanyat ${c.winners.map(f => esc(fig(f).name)).join(' i ')}` : 'ningú no va votar'}.</p>` : ''}
+      <form data-form="contest"><label class="small">Tria un repte:</label>
+        <select name="pick" aria-label="Repte">${[...CONCURSOS, ...RESCATS].map(t => `<option>${esc(t)}</option>`).join('')}</select>
+        <input name="own" maxlength="300" placeholder="…o escriu-ne un de teu" aria-label="Repte propi" style="margin-top:6px">
+        <button class="btn sm" style="margin-top:8px">Llança el concurs</button></form>`}</div>`;
 }
 
 function feedHTML(shown) {
@@ -308,6 +351,7 @@ function pessebre() {
     <button class="duo-f" data-tab="investiga">${img(S.me.targetFigure)}<span><small>Fas el regal a</small><b>${esc(fig(S.me.targetFigure).name)}</b><small>${S.me.askCredits && playing() ? `❓ ${saved(S.me.askCredits)}` : "Mira'n les pistes →"}</small></span></button>
     <button class="duo-f" data-tab="jo">${img(S.me.figure)}<span><small>Tu ets</small><b>${esc(fig(S.me.figure).name)}</b><small>Com et veuen →</small></span></button>
   </div>
+  ${contestCard(a?.kind === 'concurs')}
   ${feedHTML(a?.vote) || '<div class="card"><h3>El Caganer informa</h3><p class="small muted" style="margin:0">Encara no ha passat res. De moment…</p></div>'}
   <details class="card"><summary>Què hi ha obert ara</summary><ul class="unlocks"><li class="on"><span class="rn">👑</span><div><b>El Tron del Caganer</b><br><span class="small muted">Qui respon primer una pregunta pot fer una putada.</span></div></li>${Object.entries(FEATURES).map(([k, u]) => `<li class="${unlocked(k) ? 'on' : ''}"><span class="rn">${u.e}</span><div><b>${esc(u.title)}</b>${unlocked(k) ? '' : ' <span class="small muted">· encara no</span>'}<br><span class="small muted">${esc(u.text)}</span></div></li>`).join('')}</ul></details>
   <button class="btn ghost wide" data-act="tut-open">Com es juga?</button>
@@ -489,7 +533,7 @@ function adminTab() {
   const SECS = [['resum', '🏠', 'Avui'], ...(conf ? [] : [['preguntes', '❓', 'Preguntes'], ['historia', '📜', 'Història']]), ['avisos', '📣', 'Avisos'], ...(playing() ? [['mes', '🎛️', 'Més']] : [])];
   if (!SECS.some(([k]) => k === asec)) asec = 'resum';
   const nav = `<nav class="asec">${SECS.map(([k, e, l]) => `<button data-act="asec" data-k="${k}" ${asec === k ? 'aria-current="page"' : ''}><span aria-hidden="true">${e}</span>${l}${k === 'preguntes' && reqs ? `<i class="badge">${reqs}</i>` : ''}</button>`).join('')}</nav>`;
-  const body = { resum: () => todayCard() + adminCard(), preguntes: () => (playing() ? askAdminCard() : '') + qEditor(), historia: storyCard, avisos: notifyCard, mes: () => featuresCard() + ordersCard() }[asec]();
+  const body = { resum: () => todayCard() + adminCard(), preguntes: () => (playing() ? askAdminCard() : '') + qEditor(), historia: storyCard, avisos: notifyCard, mes: () => contestAdminCard() + featuresCard() + ordersCard() }[asec]();
   return `<h2>Organitza</h2>${nav}${body}`;
 }
 // «Avui»: el que toca fer ara, amb el botó a mà (capítol següent, pregunta següent, peticions, qui no ha contestat)
@@ -700,6 +744,7 @@ document.addEventListener('submit', async e => {
       case 'olib': { const lib = orderLib(), t = v.t.trim(); if (f.dataset.i === '') lib.push(t); else { const old = lib[+f.dataset.i]; lib[+f.dataset.i] = t; Object.keys(orderPick).forEach(k => { if (orderPick[k] === old) orderPick[k] = t; }); LS.set('orderPick', orderPick); } LS.set('orderLib', lib); orderEdit = null; render(); break; }
       case 'story': { const r = await act('pes_admin_story_save', { p_admin: admin, p_id: f.dataset.id ? +f.dataset.id : null, p_text: v.t, p_unlock: v.u || null }, 'Capítol desat.'); if (r !== false) { storyEdit = null; render(); } break; }
       case 'req-no': await act('pes_admin_ask_answer', { p_admin: admin, p_id: +f.dataset.id, p_accept: false, p_reply: (v.own || '').trim() || v.pick }, 'El Caganer ha dit que no.'); break;
+      case 'contest': await act('pes_admin_contest_start', { p_admin: admin, p_text: (v.own || '').trim() || v.pick }, 'Concurs llançat!'); break;
       case 'date': await act('pes_admin_date', { p_admin: admin, p_date: v.d || null }, 'Data desada.'); break;
     }
   } catch (err) { toast(err.message); } finally { delete f.dataset.busy; f.querySelectorAll('button').forEach(b => { b.disabled = false; }); }
@@ -717,6 +762,7 @@ document.addEventListener('change', async e => {
   if (t.dataset.rescat) { t.blur(); act('pes_admin_q_rescat', { p_admin: admin, p_id: +t.dataset.rescat, p_text: t.value }, t.value ? 'Repte triat.' : 'Repte a l’atzar.'); return; }
   if (t.dataset.pick) { orderPick[t.dataset.pick] = t.value; if (!t.value) delete orderPick[t.dataset.pick]; LS.set('orderPick', orderPick); t.blur(); return; }
   if (t.dataset.act === 'guess' && t.value) act('pes_guess', { p_token: token, p_player: t.value }, 'Aposta guardada.');
+  if (t.dataset.act === 'cphoto' && t.files?.[0]) { try { const url = await photoDataUrl(t.files[0]); await act('pes_contest_photo', { p_token: token, p_photo: url }, 'Foto enviada al concurs!'); } catch { toast('No s’ha pogut llegir la foto.'); } }
   if (t.dataset.act === 'rescue' && t.files?.[0]) { try { const url = await photoDataUrl(t.files[0]); await act('pes_rescue', { p_token: token, p_photo: url }, 'Foto enviada! Ara vota el grup.'); } catch { toast('No s’ha pogut llegir la foto.'); } }
 });
 async function sendAnswer(q, a) {
@@ -731,6 +777,10 @@ document.addEventListener('click', async e => {
   const id = t.dataset.id, f = t.dataset.fig;
   switch (t.dataset.act) {
     case 'retry': load(true); break;
+    case 'cvote': act('pes_contest_vote', { p_token: token, p_photo: +id }, 'Vot comptat!'); break;
+    case 'demo-cphoto': act('pes_contest_photo', { p_token: token, p_photo: demoPhoto('Mitjó amb barret (foto de prova)') }, 'Foto enviada al concurs!'); break;
+    case 'contest-next': if (arm('contest-next')) act('pes_admin_contest_next', { p_admin: admin }, A.contest?.status === 'fotos' ? 'Ara toca votar!' : 'Concurs tancat!'); break;
+    case 'contest-cancel': if (arm('contest-cancel')) act('pes_admin_contest_cancel', { p_admin: admin }, 'Concurs anul·lat.'); break;
     case 'tut-open': step = 0; view = 'tutorial'; render(); scrollTo(0, 0); break;
     case 'tut-back': step = Math.max(0, step - 1); render(); break;
     case 'tut-next': if (step < TUTORIAL.length - 1) step++; else view = null; render(); scrollTo(0, 0); break;

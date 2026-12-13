@@ -128,6 +128,15 @@ export const PUTADES = [
   { id: 'caca', e: '💩', title: 'Caca al cap', text: 'Perquè sí. Durant 24 hores.' },
   { id: 'robar', e: '🦹', title: 'Roba una pregunta', text: 'Li prens una pregunta de sí o no… si en té. Si no en té cap, et quedes amb les mans buides.' },
 ];
+// Reptes per al concurs del tron (també es poden fer servir els de rescat). Fotos que no delatin qui ets.
+export const CONCURSOS = [
+  'El mitjó més lleig de casa teva, ben posat.',
+  'El teu Caganer casolà: fes-ne un amb el que trobis.',
+  'Un pessebre fet només amb coses de la cuina.',
+  'La decoració de Nadal més cutre que tinguis.',
+  'Un tió fet amb el que vulguis (i amb manta).',
+  'La mascota (o el peluix) més nadalenca possible.',
+];
 // Reptes de rescat: fotos que NO delatin qui ets (res de cares, mans ni coses de casa reconeixibles)
 export const RESCATS = [
   'Dibuixa el Caganer en un paper i fes-ne una foto.',
