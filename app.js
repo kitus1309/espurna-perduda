@@ -847,3 +847,5 @@ setInterval(() => { if (!document.hidden) load(); }, SIM ? 3000 : 10000);
 // quan arriba un avís amb l'app oberta, es refresca de seguida
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'refresh') load(); });
 if (SIM) { view = 'tutorial'; load(true); } else if (token) load(true); else render();
+// sense zoom amb pinça (Safari de l’iPhone no fa cas del viewport)
+['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));

@@ -161,3 +161,6 @@ img{max-width:100%;height:auto}
 .asec button span{font-size:18px}.asec button[aria-current]{background:var(--gold);color:var(--ink);border-color:var(--gold)}
 .asec .badge{position:absolute;top:2px;right:4px;font-style:normal;background:var(--red);color:#fff;border-radius:99px;font-size:11px;padding:0 6px}
 .today .unlocks li{align-items:flex-start;opacity:1}
+/* l'iPhone fa zoom si un camp té la lletra de menys de 16 px: ni zoom en escriure ni amb doble toc */
+input,textarea,select{font-size:16px!important}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
