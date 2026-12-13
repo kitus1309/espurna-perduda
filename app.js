@@ -530,11 +530,66 @@ function adminCard() {
 function adminTab() {
   if (S.game.status === 'revealed') return `<h2>Organitza</h2>${caganer('caganer-riu', '<b>Pessebre girat!</b> S’ha acabat el joc. Gràcies per fer de mestre de cerimònies, crack. Bon profit!')}`;
   const conf = S.game.status === 'confirmed', reqs = A.askReqs?.length || 0;
-  const SECS = [['resum', '🏠', 'Avui'], ...(conf ? [] : [['preguntes', '❓', 'Preguntes'], ['historia', '📜', 'Història']]), ['avisos', '📣', 'Avisos'], ...(playing() ? [['mes', '🎛️', 'Més']] : [])];
+  const SECS = [['resum', '🏠', 'Avui'], ...(conf ? [] : [['preguntes', '❓', 'Preguntes'], ['historia', '📜', 'Història']]), ['avisos', '📣', 'Avisos'], ...(playing() ? [['mes', '🎛️', 'Més']] : []), ...(SUPER.includes(A.code) ? [['totes', '🌍', 'Totes']] : [])];
   if (!SECS.some(([k]) => k === asec)) asec = 'resum';
   const nav = `<nav class="asec">${SECS.map(([k, e, l]) => `<button data-act="asec" data-k="${k}" ${asec === k ? 'aria-current="page"' : ''}><span aria-hidden="true">${e}</span>${l}${k === 'preguntes' && reqs ? `<i class="badge">${reqs}</i>` : ''}</button>`).join('')}</nav>`;
-  const body = { resum: () => todayCard() + adminCard(), preguntes: () => (playing() ? askAdminCard() : '') + qEditor(), historia: storyCard, avisos: notifyCard, mes: () => contestAdminCard() + featuresCard() + ordersCard() }[asec]();
+  const body = { resum: () => todayCard() + adminCard(), preguntes: () => (playing() ? askAdminCard() : '') + qEditor(), historia: storyCard, avisos: notifyCard, mes: () => contestAdminCard() + featuresCard() + ordersCard(), totes: superCard }[asec]();
   return `<h2>Organitza</h2>${nav}${body}`;
+}
+// «Totes»: totes les partides creades (només per a l'organitzador de les partides de SUPER; el servidor també ho comprova).
+// Mai lliga persona amb figura ni diu qui regala a qui.
+const SUPER = ['VNNBH'];
+let SUP = null, supBusy = false, supOpen = null;
+async function loadSuper() {
+  if (supBusy) return; supBusy = true;
+  try { SUP = await api('pes_super_state', { p_admin: admin }); } catch (e) { SUP = { err: e.message }; }
+  supBusy = false; if (tab === 'admin' && asec === 'totes') render();
+}
+const ST = { lobby: ['🚪', 'Sala d’espera'], picking: ['🎲', 'Triant figures'], playing: ['🎮', 'En joc'], confirmed: ['🎁', 'Ja saben a qui regalen'], revealed: ['🎉', 'Pessebre girat'] };
+function ago(t) {
+  if (!t) return '—'; const m = Math.round((Date.now() - new Date(t)) / 6e4);
+  return m < 1 ? 'ara mateix' : m < 60 ? `fa ${m} min` : m < 1440 ? `fa ${Math.round(m / 60)} h` : `fa ${Math.round(m / 1440)} dies`;
+}
+function superCard() {
+  if (!SUP) { loadSuper(); return '<p class="loading">Carregant totes les partides…</p>'; }
+  if (SUP.err) return `<div class="card"><p>${esc(SUP.err)}</p><button class="btn sm" data-act="sup-reload">Torna-ho a provar</button></div>`;
+  const G = SUP, n = s => G.filter(g => g.status === s).length, people = G.reduce((a, g) => a + g.players.length, 0);
+  const sum = `<div class="card admin"><h3>Totes les partides</h3>
+    <p><b>${G.length}</b> partides · <b>${people}</b> persones apuntades</p>
+    <p class="small muted">${Object.entries(ST).map(([k, [e, l]]) => n(k) ? `${e} ${l}: <b>${n(k)}</b>` : '').filter(Boolean).join(' · ')}</p>
+    <button class="btn sm ghost" data-act="sup-reload">${supBusy ? 'Actualitzant…' : '↻ Actualitza'}</button></div>`;
+  const kv = (l, v) => `<li><span>${l}</span><span style="margin-left:auto"><b>${v}</b></span></li>`;
+  const card = g => {
+    const [e, l] = ST[g.status] || ['❔', g.status], open = supOpen === g.code, np = g.players.length;
+    const feats = Object.entries(g.features || {}).filter(([, v]) => v).map(([k]) => ({ pregunta: '❓ Finestreta', carta: '💌 Carta de desitjos', aliats: '🤝 Aliats', aposta: '🎯 Apostes' })[k] || esc(k));
+    const att = g.attacks || {}, natt = Object.values(att).reduce((a, b) => a + b, 0), pa = g.personal.filter(q => q.a != null).length;
+    const detail = !open ? '' : `
+      <ul class="tasks" style="margin-top:10px">
+        ${kv('👥 Amb figura', `${g.figs} de ${np}`)}${['lobby'].includes(g.status) ? '' : kv('🎲 Han triat a cegues', `${g.picked} de ${np}`)}
+        ${kv('🔔 Amb avisos activats', `${g.push} de ${np}`)}
+        ${kv('📜 Història explicada', `${g.story_told} de ${g.story_total}`)}
+        ${kv('❓ Preguntes llançades', `${g.launched.length} (${g.qpending} per llançar)`)}
+        ${kv('✍️ Respostes', g.answers)}
+        ${kv('🙋 Preguntes personals', `${g.personal.length} (${pa} contestades${g.askreqs ? ` · ${g.askreqs} esperant` : ''})`)}
+        ${kv('💌 Cartes de desitjos', `${g.wishes} de ${np}`)}${kv('🎯 Apostes fetes', `${g.guesses} de ${np}`)}
+        ${kv('🤝 Aliats', `${g.allied || g.alliances} · ${g.allymsgs} missatges`)}
+        ${kv('👑 Putades', natt ? Object.entries(att).map(([k, v]) => `${esc(k)} ${v}`).join(', ') : 0)}
+        ${kv('🏆 Concursos', `${g.contests} (${g.photos} fotos)`)}
+        ${g.orders?.total ? kv('🕵️ Ordres secretes', `${g.orders.done} de ${g.orders.total} fetes`) : ''}
+        ${kv('📣 Avisos enviats', g.notifs)}
+      </ul>
+      <p class="small" style="margin-top:10px"><b>Desbloquejat:</b> ${feats.length ? feats.join(' · ') : 'res encara'}</p>
+      ${g.launched.length ? `<details><summary>Preguntes llançades (${g.launched.length})</summary><ul class="tasks">${g.launched.map(q => `<li><span class="small">${q.throne ? '👑 ' : ''}${esc(q.q)}</span><span class="small muted" style="margin-left:auto;white-space:nowrap">${q.n} de ${np}</span></li>`).join('')}</ul></details>` : ''}
+      ${g.personal.length ? `<details><summary>Preguntes personals (${g.personal.length})</summary><ul class="tasks">${g.personal.map(q => `<li><span class="small">${img(q.fig, 'av')} ${esc(q.q)}</span><span class="small muted" style="margin-left:auto">${q.a == null ? '⏳' : esc(q.a)}</span></li>`).join('')}</ul></details>` : ''}
+      ${g.feed.length ? `<details><summary>El que ha passat (últimes ${g.feed.length})</summary><ul class="tasks">${g.feed.map(f => `<li><span class="small">${esc(f.t)}</span><span class="small muted" style="margin-left:auto;white-space:nowrap">${ago(f.at)}</span></li>`).join('')}</ul></details>` : ''}`;
+    return `<div class="card ${g.code === A.code ? 'admin' : ''}">
+      <h3>${e} ${esc(g.code)}${g.code === A.code ? ' · la teva' : ''}</h3>
+      <p class="small muted">${l} · creada ${ago(g.created)} · últim moviment ${ago(g.last)}${g.date ? ` · sopar el ${esc(g.date.split('-').reverse().join('/'))}` : ''}</p>
+      <p class="small"><b>${np} ${np === 1 ? 'persona' : 'persones'}:</b> ${g.players.map(esc).join(', ')}</p>
+      ${g.status !== 'lobby' && g.status !== 'picking' ? `<p class="small muted">❓ ${g.launched.length} preguntes · ✍️ ${g.answers} respostes · 🙋 ${g.personal.length} personals · 📜 ${g.story_told}/${g.story_total}</p>` : ''}
+      <button class="btn sm ghost wide" data-act="sup-open" data-k="${esc(g.code)}">${open ? 'Amaga el detall' : 'Mira-ho tot'}</button>${detail}</div>`;
+  };
+  return sum + G.map(card).join('') + '<p class="small muted">No hi surt mai qui és cada figura ni qui regala a qui.</p>';
 }
 // «Avui»: el que toca fer ara, amb el botó a mà (capítol següent, pregunta següent, peticions, qui no ha contestat)
 let asec = LS.get('asec', 'resum');
@@ -851,7 +906,9 @@ document.addEventListener('click', async e => {
     case 'oclear': orderPick = {}; LS.set('orderPick', orderPick); render(); break;
     case 'osend': if (arm('osend')) { const r = await act('pes_admin_orders_assign', { p_admin: admin, p_assign: orderPick }, 'Ordres enviades! Cadascú veu només la seva.'); if (r !== false) { orderPick = {}; LS.set('orderPick', orderPick); render(); } } break;
     case 'ntf-to': { const p = A.players.find(x => x.id === id); ntf.to = id; if (!ntf.b.trim()) { const a = AVISOS.find(x => x.g === (p && ntfPend(p) ? 'recorda' : 'general') && ntfFits(x)) || AVISOS.find(ntfFits); if (a) { ntf.t = a.t; ntf.b = a.b; ntf.mine = null; } } if (tab === 'admin') { asec = 'avisos'; LS.set('asec', asec); } render(); $('#ntf')?.scrollIntoView({ behavior: 'smooth' }); break; }
-    case 'asec': asec = t.dataset.k; LS.set('asec', asec); render(); scrollTo(0, 0); break;
+    case 'asec': asec = t.dataset.k; LS.set('asec', asec); if (asec === 'totes') SUP = null; render(); scrollTo(0, 0); break;
+    case 'sup-reload': SUP = null; render(); break;
+    case 'sup-open': supOpen = supOpen === t.dataset.k ? null : t.dataset.k; render(); break;
     case 'ntf-behind': { ntf.to = 'pending'; const a = AVISOS.find(x => x.g === 'recorda' && ntfFits(x)); if (a && !ntf.b.trim()) { ntf.t = a.t; ntf.b = a.b; ntf.mine = null; } asec = 'avisos'; LS.set('asec', asec); render(); scrollTo(0, 0); break; }
     case 'ntf-tpl': { const a = AVISOS[+t.dataset.i]; ntf.t = a.t; ntf.b = a.b; ntf.mine = null; if (a.g === 'recorda' && ntf.to === 'all' && A.launched) ntf.to = 'pending'; render(); break; }
     case 'ntf-mine': { const a = ntfLib()[+t.dataset.i]; if (a) { ntf.t = a.t; ntf.b = a.b; ntf.mine = +t.dataset.i; } render(); break; }
