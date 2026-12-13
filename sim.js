@@ -18,7 +18,6 @@ const id = () => Math.random().toString(36).slice(2, 10);
 
 export function createSim() {
   let story;
-  let allyChat = [];
   let g, P, answers, thrones, attacks, votes, orders, questions, alliances, msgs, feed, seq, qdefs, batch, askReqs;
   const subs = new Set();
   const DAY = 864e5;
@@ -36,7 +35,6 @@ export function createSim() {
   function reset() {
     qdefs = DEFAULT_QS.map((q, i) => ({ id: i + 1, ...q, opts: q.opts.map(o => ({ ...o })), launchedAt: null, throne: true })); seq = 100; batch = 0;
     story = HISTORIA.map((h, i) => ({ id: 500 + i, text: h.text, unlock: h.unlock || null, told: false }));
-    allyChat = [];
     answers = []; thrones = []; attacks = []; votes = []; orders = []; questions = []; alliances = []; msgs = []; feed = []; askReqs = [];
     g = { name: 'La colla (simulació)', code: 'DEMO1', status: 'lobby', features: {}, date: new Date(Date.now() + 25 * 864e5).toISOString().slice(0, 10) };
     P = [...HUMANS.map((h, i) => ({ id: 'h' + i, token: 'h' + i, name: h.name, figure: null, prefer: h.fig, bot: null })),
@@ -103,7 +101,7 @@ export function createSim() {
       a.photo = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="260"><rect width="400" height="260" fill="#f3efe6"/><circle cx="200" cy="110" r="60" fill="#e8c4a0"/><path d="M140 140 q60 90 120 0 q-10 60 -60 70 q-50 -10 -60 -70z" fill="#fff"/><text x="200" y="240" font-size="18" text-anchor="middle" font-family="sans-serif">Foto del repte (simulació)</text></svg>`)));
       say(`${fig(byId(a.target).figure).name} ha enviat la foto del repte. Voteu si l’allibereu!`, a.id); ch = true;
     });
-    alliances.filter(a => a.status === 'pending' && byId(a.b).bot).forEach(a => { a.status = 'accepted'; msgs.push({ al: a.id, from: a.b, body: `Fet! Jo sospito ${['de la Castanyera', 'del Forner', 'de la Pastora', 'del Dimoni Bo'].find(x => !x.includes(fig(byId(a.b).figure).name.split(' ').slice(-1)[0])) || 'de tothom'}, i tu?` }); ch = true; });
+    alliances.filter(a => a.status === 'pending' && byId(a.b).bot).forEach(a => { a.status = 'accepted'; msgs.push({ al: a.id, from: a.b, at: new Date().toISOString(), body: `Fet! Jo sospito ${['de la Castanyera', 'del Forner', 'de la Pastora', 'del Dimoni Bo'].find(x => !x.includes(fig(byId(a.b).figure).name.split(' ').slice(-1)[0])) || 'de tothom'}, i tu?` }); ch = true; });
     if (ch) changed();
   }, 2500);
 
@@ -148,24 +146,10 @@ export function createSim() {
     else if (no * 2 >= n) { a.photo = null; a.photoAt = null; votes = votes.filter(v => v.attack !== aid); say(`El grup ha rebutjat la foto de ${figl(byId(a.target).figure)}. A repetir!`); }
   }
 
-  // aliats: parelles (trio si sou senars) amb les mínimes relacions de regal possibles
-  function makeAllies() {
-    if (P.some(p => p.grp)) return;
-    const ps = P.filter(p => p.figure), n = ps.length, grp = ps.map((_, i) => Math.min(Math.floor(i / 2) + 1, Math.floor(n / 2)));
-    let best = null, bestBad = 1e9;
-    for (let t = 0; t < 400 && bestBad > 0; t++) {
-      const c = [...ps].sort(() => Math.random() - 0.5);
-      let bad = 0; c.forEach((a, i) => c.forEach((b, j) => { if (i !== j && grp[i] === grp[j] && a.target === b.id) bad++; }));
-      if (bad < bestBad) { bestBad = bad; best = c; }
-    }
-    best.forEach((p, i) => { p.grp = grp[i]; });
-  }
-  const ALLY_BOT = ['bona', 'nidea', 'gairebe', 'gracies', 'crec', 'fixa'];
-  function allyText(kind, f, nm) {
-    const l = f && figl(f);
-    return { crec: f && nm && `Crec que ${l} és ${nm}.`, nocrec: f && nm && `No crec que ${l} sigui ${nm}.`, fixa: f && `Fixa’t en ${l}.`, pista: f && `Les pistes de ${l} em sonen d’algú.`,
-      bona: 'Bona pista! 👍', nidea: 'Ni idea 🤷', gairebe: 'Ja ho tinc gairebé! 🔍', ajuda: 'Ajuda’m, estic perdut 😵', gracies: 'Gràcies, aliat! 🤝' }[kind] || null;
-  }
+  // aliats: cadascú tria amb qui fa equip (màxim 2); veus les pistes de la figura que investiga cada aliat
+  const MAX_ALLIES = 2;
+  const allyCount = p => alliances.filter(a => ([a.a, a.b].includes(p.id) && a.status === 'accepted') || (a.a === p.id && a.status === 'pending')).length;
+  const allySees = (me, p) => !!g.features.aliats && alliances.some(a => a.status === 'accepted' && [a.a, a.b].includes(me.id) && byId(a.a === me.id ? a.b : a.a).target === p.id);
   function lastOrder(p) { const o = orders.filter(o => o.player === p.id).sort((a, b) => b.batch - a.batch)[0]; return o ? { text: o.text, done: o.done ?? null } : null; }
   function state(me) {
     const tgt = byId(me.target), santa = P.find(p => p.target === me.id), req = askReqs.filter(x => x.player === me.id).at(-1);
@@ -177,7 +161,7 @@ export function createSim() {
         order: lastOrder(me) },
       game: { ...g, players: P.length, withFigure: P.filter(p => p.figure).length, picked: P.filter(p => p.target).length },
       questions: qdefs.filter(q => q.launchedAt).sort((a, b) => a.launchedAt - b.launchedAt || a.id - b.id).map(q => ({ id: q.id, kind: q.kind, q: q.q, opts: q.opts, throne: q.throne })),
-      figures: P.filter(p => p.figure).map(p => { const allyT = !!(g.features.aliats && me.grp && P.some(x => x.grp === me.grp && x.id !== me.id && x.target === p.id)), vis = p.id === me.id || p.id === me.target || g.status === 'revealed' || allyT;
+      figures: P.filter(p => p.figure).map(p => { const allyT = allySees(me, p), vis = p.id === me.id || p.id === me.target || g.status === 'revealed' || allyT;
         return { figure: p.figure, mine: p.id === me.id, chosen: P.some(x => x.target === p.id), visible: p.id === me.id || p.id === me.target || g.status === 'revealed', allyTarget: allyT, poop: poop(p), blocked: blocked(p),
         rumor: [...attacks].reverse().find(a => a.target === p.id && a.kind === 'rumor')?.text || null,
         squirrel: attacks.some(a => a.target === p.id && a.kind === 'esquirol' && a.t > Date.now() - DAY),
@@ -192,10 +176,9 @@ export function createSim() {
           mine: votes.find(v => v.attack === a.id && v.player === me.id)?.yes ?? null, isMe: a.target === me.id, deadline: a.photoAt ? new Date(a.photoAt + DAY).toISOString() : null, figure: byId(a.target).figure } : null;
         return { id: f.id, text: f.text, at: f.at, kind: f.kind, vote };
       }),
-      alliances: alliances.filter(a => (a.a === me.id || a.b === me.id) && a.status !== 'declined').map(a => ({ id: a.id, status: a.status, mine: a.a === me.id, other: byId(a.a === me.id ? a.b : a.a).figure,
-        msgs: msgs.filter(m => m.al === a.id && a.status === 'accepted').map(m => ({ me: m.from === me.id, body: m.body })) })),
-      allies: g.features.aliats && me.grp ? { members: P.filter(x => x.grp === me.grp && x.id !== me.id).map(x => ({ figure: x.figure, targetFigure: byId(x.target)?.figure || null })),
-        msgs: allyChat.filter(c => c.grp === me.grp).map(c => ({ me: c.from === me.id, figure: byId(c.from).figure, body: c.body, at: c.at })) } : null,
+      alliances: alliances.filter(a => (a.a === me.id || a.b === me.id) && a.status !== 'declined').map(a => { const o = byId(a.a === me.id ? a.b : a.a);
+        return { id: a.id, status: a.status, mine: a.a === me.id, other: o.figure, targetFigure: a.status === 'accepted' && g.features.aliats ? byId(o.target)?.figure || null : null,
+          msgs: msgs.filter(m => m.al === a.id && a.status === 'accepted').map(m => ({ me: m.from === me.id, body: m.body, at: m.at || '' })) }; }),
       roster: P.filter(p => p.id !== me.id).map(p => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)),
       push: false,
       confirm: ['confirmed', 'revealed'].includes(g.status) && tgt ? { name: tgt.name, wish: tgt.wish, correct: me.guess === tgt.id } : null,
@@ -205,7 +188,7 @@ export function createSim() {
 
   const H = {
     pes_state: a => state(byTok(a.p_token)),
-    pes_audio: a => { const me = byTok(a.p_token), p = byFig(a.p_figure); if (!p || !(p.id === me.id || p.id === me.target || g.status === 'revealed' || (g.features.aliats && me.grp && P.some(x => x.grp === me.grp && x.id !== me.id && x.target === p.id)))) fail('NO_PERMIS'); return answers.find(x => x.player === p.id && x.qdef === a.p_qdef)?.answer || null; },
+    pes_audio: a => { const me = byTok(a.p_token), p = byFig(a.p_figure); if (!p || !(p.id === me.id || p.id === me.target || g.status === 'revealed' || allySees(me, p))) fail('NO_PERMIS'); return answers.find(x => x.player === p.id && x.qdef === a.p_qdef)?.answer || null; },
     pes_pick_own: a => { const me = byTok(a.p_token); if (g.status !== 'lobby') fail('JA_COMENCAT'); if (P.some(p => p.figure === a.p_figure && p.id !== me.id)) fail('FIGURA_AGAFADA'); me.figure = a.p_figure; },
     pes_pick_target: a => { const me = byTok(a.p_token); if (g.status !== 'picking') fail('ENCARA_NO'); if (me.target) fail('JA_TRIADA'); const t = byFig(a.p_figure) || fail('NO_PERMIS'); if (t.id === me.id) fail('LA_TEVA'); if (P.some(p => p.target === t.id)) fail('FIGURA_AGAFADA'); if (!safePick(me, t)) fail('BLOQUEJA_ALTRE'); me.target = t.id; },
     pes_answer: a => { const me = byTok(a.p_token); if (g.status !== 'playing') fail('ENCARA_NO'); if (blocked(me)) fail('BLOQUEJAT');
@@ -219,20 +202,11 @@ export function createSim() {
     pes_ask: a => { const me = byTok(a.p_token); if (g.status !== 'playing') fail('ENCARA_NO'); if (blocked(me)) fail('BLOQUEJAT'); if (me.askCredits < 1) fail('SENSE_PREGUNTA'); if (!String(a.p_q || '').trim()) fail('BUIT'); me.askCredits--; questions.push({ id: ++seq, asker: me.id, q: a.p_q.trim(), a: null }); },
     pes_ask_request: a => { const me = byTok(a.p_token); if (g.status !== 'playing' || !g.features.pregunta) fail('ENCARA_NO'); if (me.askCredits > 0) fail('JA_POTS'); if (askReqs.some(x => x.player === me.id && x.status === 'pending')) fail('JA_DEMANAT'); askReqs.push({ id: ++seq, player: me.id, status: 'pending', reply: null }); },
     pes_reply: a => { const me = byTok(a.p_token); const q = questions.find(x => x.id === a.p_qid); if (!q || byId(q.asker).target !== me.id) fail('NO_PERMIS'); if (q.a) fail('JA_RESPOST'); q.a = a.p_answer; },
-    pes_ally_propose: a => { const me = byTok(a.p_token); if (g.status !== 'playing' || !g.features.aliats) fail('ENCARA_NO'); const o = byFig(a.p_figure) || fail('NO_PERMIS'); if (alliances.some(x => [x.a, x.b].includes(me.id) && [x.a, x.b].includes(o.id) && x.status !== 'declined')) fail('JA_EXISTEIX'); const al = { id: ++seq, a: me.id, b: o.id, status: 'pending' }; alliances.push(al);
-      if (o.bot) later(3000, () => { if (al.status === 'pending') { al.status = 'accepted'; msgs.push({ al: al.id, from: o.id, body: 'Fet! Tu què en saps?' }); } }); },
-    pes_ally_respond: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.b === me.id && x.status === 'pending') || fail('NO_PERMIS'); al.status = a.p_accept ? 'accepted' : 'declined'; },
-    pes_ally_say: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.status === 'accepted') || fail('NO_PERMIS'); msgs.push({ al: al.id, from: me.id, body: a.p_body.trim() });
-      const other = byId(al.a === me.id ? al.b : al.a); if (other.bot) later(2500, () => msgs.push({ al: al.id, from: other.id, body: pick(['Interessant…', 'Jo diria que és en Dani.', 'Apuntat!', 'No et refiïs del Dimoni Bo.']) })); },
-    pes_ally_msg: a => {
-      const me = byTok(a.p_token); if (g.status !== 'playing' || !g.features.aliats || !me.grp) fail('ENCARA_NO');
-      const nm = a.p_person ? (byId(a.p_person) || fail('NO_PERMIS')).name : null, body = allyText(a.p_kind, a.p_figure, nm) || fail('BUIT');
-      allyChat.push({ grp: me.grp, from: me.id, body, at: new Date().toISOString() });
-      P.filter(x => x.bot && x.grp === me.grp && x.id !== me.id).forEach((b, i) => later(2500 + i * 1500, () => {
-        const k = pick(ALLY_BOT), f = pick(P.filter(x => x.figure && x.id !== b.id)), who = pick(P.filter(x => x.id !== b.id));
-        allyChat.push({ grp: b.grp, from: b.id, body: allyText(k, f.figure, who.name), at: new Date().toISOString() });
-      }));
-    },
+    pes_ally_propose: a => { const me = byTok(a.p_token); if (g.status !== 'playing' || !g.features.aliats) fail('ENCARA_NO'); const o = byFig(a.p_figure) || fail('NO_PERMIS'); if (alliances.some(x => [x.a, x.b].includes(me.id) && [x.a, x.b].includes(o.id) && x.status !== 'declined')) fail('JA_EXISTEIX'); if (allyCount(me) >= MAX_ALLIES) fail('MASSA_ALIATS'); const al = { id: ++seq, a: me.id, b: o.id, status: 'pending' }; alliances.push(al);
+      if (o.bot) later(3000, () => { if (al.status === 'pending') { al.status = 'accepted'; msgs.push({ al: al.id, from: o.id, at: new Date().toISOString(), body: 'Fet! Tu què en saps?' }); } }); },
+    pes_ally_respond: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.b === me.id && x.status === 'pending') || fail('NO_PERMIS'); if (a.p_accept && allyCount(me) >= MAX_ALLIES) fail('MASSA_ALIATS'); al.status = a.p_accept ? 'accepted' : 'declined'; },
+    pes_ally_say: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.status === 'accepted') || fail('NO_PERMIS'); if (!String(a.p_body || '').trim()) fail('BUIT'); msgs.push({ al: al.id, from: me.id, at: new Date().toISOString(), body: a.p_body.trim().slice(0, 600) });
+      const other = byId(al.a === me.id ? al.b : al.a); if (other.bot) later(2500, () => msgs.push({ al: al.id, from: other.id, at: new Date().toISOString(), body: pick(['Interessant…', 'Jo diria que és en Dani.', 'Apuntat!', 'No et refiïs del Dimoni Bo.']) })); },
     pes_wish: a => { byTok(a.p_token).wish = a.p_wish; },
     pes_guess: a => { const me = byTok(a.p_token); if (g.status !== 'playing' || !g.features.aposta) fail('ENCARA_NO'); me.guess = a.p_player; },
     pes_save_push: () => {},
@@ -268,9 +242,8 @@ export function createSim() {
     pes_admin_feature: a => {
       if (!['pregunta', 'aliats', 'carta', 'aposta'].includes(a.p_key)) fail('NO_PERMIS'); if (!['playing', 'confirmed'].includes(g.status)) fail('ENCARA_NO');
       const was = !!g.features[a.p_key]; g.features[a.p_key] = !!a.p_on; if (!a.p_on || was) return;
-      say({ pregunta: 'Nou! Ja podeu demanar al Caganer fer una pregunta de sí o no a la figura que vau triar.', aliats: 'Nou! El Caganer us ha donat un aliat secret. Mireu la pestanya Aliats: veureu les pistes que investiga i us podreu ajudar.', carta: 'Nou! Ja podeu omplir la carta de desitjos.', aposta: 'Nou! Toca apostar: qui s’amaga darrere la figura que vas triar?' }[a.p_key]);
+      say({ pregunta: 'Nou! Ja podeu demanar al Caganer fer una pregunta de sí o no a la figura que vau triar.', aliats: 'Nou! Ja podeu fer aliances (fins a dues). Veureu les pistes de la figura que investiga el vostre aliat… i si hi veieu la vostra cara, ja sabeu qui us fa el regal!', carta: 'Nou! Ja podeu omplir la carta de desitjos.', aposta: 'Nou! Toca apostar: qui s’amaga darrere la figura que vas triar?' }[a.p_key]);
       const bots = P.filter(p => p.bot);
-      if (a.p_key === 'aliats') makeAllies();
       if (a.p_key === 'aposta') bots.forEach(b => { b.guess = Math.random() < 0.6 ? b.target : pick(P.filter(x => x.id !== b.id)).id; });
       if (a.p_key === 'pregunta') botRequest();
     },
@@ -278,7 +251,7 @@ export function createSim() {
     pes_admin_story_del: a => { const s = story.find(x => x.id === a.p_id && !x.told) || fail('JA_EXPLICAT'); story = story.filter(x => x !== s); },
     pes_admin_story_tell: a => { if (g.status === 'revealed') fail('JA_ACABAT'); const s = story.find(x => x.id === a.p_id && !x.told) || fail('JA_EXPLICAT'); if (s.unlock && g.status !== 'playing') fail('ENCARA_NO'); s.told = Date.now(); say(s.text, null, 'historia');
       if (s.unlock === 'ask') { P.forEach(p => { p.askCredits++; }); askReqs.filter(r => r.status === 'pending').forEach(r => { r.status = 'accepted'; }); botsAsk(); }
-      else if (s.unlock) { const was = !!g.features[s.unlock]; g.features[s.unlock] = true; if (s.unlock === 'aliats' && !was) makeAllies(); if (s.unlock === 'pregunta' && !was) botRequest(); } },
+      else if (s.unlock) { const was = !!g.features[s.unlock]; g.features[s.unlock] = true; if (s.unlock === 'pregunta' && !was) botRequest(); } },
     pes_admin_notify: a => { if (g.status === 'revealed') fail('JA_ACABAT'); const m = a.p_msgs || []; if (!m.length) fail('BUIT'); if (m.some(x => !P.some(p => p.id === x.p))) fail('NO_PERMIS'); if (m.some(x => !String(x.b || '').trim())) fail('BUIT'); if (a.p_feed) say(String(a.p_feed).slice(0, 600)); return { queued: m.length, reach: 0 }; },
     pes_admin_ask_all: () => {
       if (g.status !== 'playing') fail('ENCARA_NO');
@@ -348,7 +321,7 @@ export function createSim() {
     skipDay() { const open = attacks.filter(a => a.kind === 'bloqueig' && a.status === 'active' && a.photo); open.forEach(a => { a.photoAt -= DAY; a.ph0 -= DAY; }); closeVotes(); changed(); return open.length; },
     secret(i) { const t = byId(P[i].target); return t ? `${fig(t.figure).name} = ${t.name}` : '—'; },
     status: () => g.status,
-    figOf: i => P[i].figure, quiet(v) { quiet = !!v; }, gentle(v) { gentle = !!v; }, targetIs: (i, j) => P[i].target === P[j].id,
+    figOf: i => P[i].figure, quiet(v) { quiet = !!v; }, gentle(v) { gentle = !!v; }, targetIs: (i, j) => P[i].target === P[j].id, santaOf: i => P.findIndex(x => x.target === P[i].id),
     // per a les escenes: un robot proposa aliança a la persona i
     botPropose(i) { const b = P.find(x => x.bot && !alliances.some(a => [a.a, a.b].includes(x.id) && [a.a, a.b].includes(P[i].id))); if (!b) return; alliances.push({ id: ++seq, a: b.id, b: P[i].id, status: 'pending' }); changed(); },
   };
