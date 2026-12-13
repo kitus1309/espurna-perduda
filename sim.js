@@ -125,6 +125,7 @@ export function createSim() {
     const t = byFig(figure) || fail('NO_PERMIS');
     if (kind === 'rumor' && !String(text || '').trim()) fail('BUIT');
     if (t.id === me.id || !['bloqueig', 'rumor', 'esquirol', 'caca', 'robar'].includes(kind)) fail('NO_PERMIS');
+    if (kind === 'robar' && !th.only && !g.features.pregunta && !g.features.ask) fail('ENCARA_NO');
     if (kind === 'robar') {
       const res = t.askCredits > 0 ? 'ROBADA' : 'BUIDA', a = { id: ++seq, t: Date.now(), from: me.id, target: t.id, kind, text: res, photo: null, status: 'resolved' };
       attacks.push(a); th.used = true;
@@ -227,7 +228,7 @@ export function createSim() {
     pes_ally_say: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.status === 'accepted') || fail('NO_PERMIS'); if (!String(a.p_body || '').trim()) fail('BUIT'); msgs.push({ al: al.id, from: me.id, at: new Date().toISOString(), body: a.p_body.trim().slice(0, 600) });
       const other = byId(al.a === me.id ? al.b : al.a); if (other.bot) later(2500, () => msgs.push({ al: al.id, from: other.id, at: new Date().toISOString(), body: pick(['Interessant…', 'Jo diria que és en Dani.', 'Apuntat!', 'No et refiïs del Dimoni Bo.']) })); },
     pes_admin_contest_start: a => {
-      if (g.status !== 'playing') fail('ENCARA_NO'); if (!String(a.p_text || '').trim()) fail('BUIT'); const c0 = curContest(); if (c0 && ['fotos', 'vota'].includes(c0.status)) fail('JA_HI_HA_CONCURS');
+      if (g.status !== 'playing' || !(g.features.pregunta || g.features.ask)) fail('ENCARA_NO'); if (!String(a.p_text || '').trim()) fail('BUIT'); const c0 = curContest(); if (c0 && ['fotos', 'vota'].includes(c0.status)) fail('JA_HI_HA_CONCURS');
       const c = { id: ++seq, text: a.p_text.trim().slice(0, 300), status: 'fotos', photos: [], votes: [], wins: [], closed: 0 }; contests.push(c);
       say(`🏆 Concurs del tron! Qui faci la millor foto seurà al meu tron i podrà robar una pregunta a qui vulgui. El repte: «${c.text}»`, null, 'concurs');
       P.filter(p => p.bot).forEach((b, i) => later(2500 + i * 1500, () => { if (c.status === 'fotos') contestPhoto(b, botPhoto(i)); }));
@@ -299,11 +300,11 @@ export function createSim() {
     pes_admin_story_save: a => { if (!String(a.p_text || '').trim()) fail('BUIT'); if (a.p_id == null) story.push({ id: Math.max(499, ...story.map(s => s.id)) + 1, text: a.p_text.trim().slice(0, 600), unlock: a.p_unlock || null, told: false }); else { const s = story.find(x => x.id === a.p_id && !x.told) || fail('JA_EXPLICAT'); s.text = a.p_text.trim().slice(0, 600); s.unlock = a.p_unlock || null; } },
     pes_admin_story_del: a => { const s = story.find(x => x.id === a.p_id && !x.told) || fail('JA_EXPLICAT'); story = story.filter(x => x !== s); },
     pes_admin_story_tell: a => { if (g.status === 'revealed') fail('JA_ACABAT'); const s = story.find(x => x.id === a.p_id && !x.told) || fail('JA_EXPLICAT'); if (s.unlock && g.status !== 'playing') fail('ENCARA_NO'); s.told = Date.now(); say(s.text, null, 'historia');
-      if (s.unlock === 'ask') { P.forEach(p => { p.askCredits++; }); askReqs.filter(r => r.status === 'pending').forEach(r => { r.status = 'accepted'; }); botsAsk(); }
+      if (s.unlock === 'ask') { g.features.ask = true; P.forEach(p => { p.askCredits++; }); askReqs.filter(r => r.status === 'pending').forEach(r => { r.status = 'accepted'; }); botsAsk(); }
       else if (s.unlock) { const was = !!g.features[s.unlock]; g.features[s.unlock] = true; if (s.unlock === 'pregunta' && !was) botRequest(); } },
     pes_admin_notify: a => { if (g.status === 'revealed') fail('JA_ACABAT'); const m = a.p_msgs || []; if (!m.length) fail('BUIT'); if (m.some(x => !P.some(p => p.id === x.p))) fail('NO_PERMIS'); if (m.some(x => !String(x.b || '').trim())) fail('BUIT'); if (a.p_feed) say(String(a.p_feed).slice(0, 600)); return { queued: m.length, reach: 0 }; },
     pes_admin_ask_all: () => {
-      if (g.status !== 'playing') fail('ENCARA_NO');
+      if (g.status !== 'playing') fail('ENCARA_NO'); g.features.ask = true;
       P.forEach(p => { p.askCredits++; }); askReqs.filter(r => r.status === 'pending').forEach(r => { r.status = 'accepted'; });
       say('El Caganer obre la finestreta: tothom guanya una pregunta de sí o no per fer a la seva figura. Feu-la ara o guardeu-la!'); botsAsk();
     },

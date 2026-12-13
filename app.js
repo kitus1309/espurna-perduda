@@ -50,6 +50,8 @@ const standalone = matchMedia('(display-mode: standalone)').matches || navigator
 const playing = () => S?.game.status === 'playing';
 // les funcions que l'organitzador ha engegat (pregunta, aliats, carta, aposta)
 const unlocked = k => playing() && !!S.game.features?.[k];
+// «Roba una pregunta» i el concurs només quan hi ha preguntes de sí o no: finestreta oberta o pregunta regalada a tothom
+const stealOpen = () => unlocked('pregunta') || unlocked('ask');
 const parseWish = w => { if (!w) return null; try { const j = JSON.parse(w); return j && typeof j === 'object' ? j : { want: w }; } catch { return { want: w }; } };
 function daysLeft() { if (!S?.game.date) return null; const [y, m, d] = S.game.date.split('-').map(Number); const n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((new Date(y, m - 1, d) - n) / 864e5); }
 const img = (id, cls = '') => `<img src="fig/${id}.webp" alt="" class="${cls}" width="400" height="400" decoding="async">`;
@@ -274,7 +276,7 @@ function questionUI(Q, left) {
 function putadaUI() {
   const only = S.me.throne?.only;
   if (only && putKind !== only) putKind = only;
-  if (!putKind) return `<b>Collons, has guanyat el tron!</b> Va, fot-li una putada a algú:<div class="puts">${PUTADES.map(p => `<button class="put" data-act="put" data-k="${p.id}"><span>${p.e}</span><b>${esc(p.title)}</b><small>${esc(p.text)}</small></button>`).join('')}</div>`;
+  if (!putKind) return `<b>Collons, has guanyat el tron!</b> Va, fot-li una putada a algú:<div class="puts">${PUTADES.filter(p => p.id !== 'robar' || stealOpen()).map(p => `<button class="put" data-act="put" data-k="${p.id}"><span>${p.e}</span><b>${esc(p.title)}</b><small>${esc(p.text)}</small></button>`).join('')}</div>`;
   const p = PUTADES.find(x => x.id === putKind);
   return `${only ? '<b>🏆 Has guanyat el concurs i seus al tron!</b> Però aquest tron només serveix per robar. ' : ''}<b>${p.e} ${esc(p.title)}</b>: a qui li fotem?${only ? ` <span class="small">${esc(p.text)}</span>` : ''}${putKind === 'rumor' ? '<input id="rumor" maxlength="140" placeholder="Diuen que…" style="margin:8px 0">' : ''}
     <div class="minigrid">${S.figures.filter(f => !f.mine).map(f => `<button class="mini-f" data-act="victim" data-fig="${esc(f.figure)}">${img(f.figure)}<span>${esc(fig(f.figure).name)}</span></button>`).join('')}</div>
@@ -320,6 +322,7 @@ function contestCard(inBubble) {
 function contestAdminCard() {
   if (!playing()) return '';
   const c = A.contest, live = c && ['fotos', 'vota'].includes(c.status), n = A.players.filter(p => p.figure).length;
+  if (!live && !stealOpen()) return `<div class="card k locked" style="--k:${KIND.concurs.c}"><h3>🏆 Concurs del tron</h3><p class="small muted" style="margin:0">Qui guanya només pot robar una pregunta de sí o no, així que el podràs llançar quan hi hagi preguntes per robar: quan obris la finestreta o regalis una pregunta a tothom.</p></div>`;
   return `<div class="card k" style="--k:${KIND.concurs.c}"><h3>🏆 Concurs del tron</h3>
     <p class="small muted">Tothom fa una foto per a un repte i després voten la millor, sense saber de qui és (la pròpia no es pot votar). Qui guanya seu al tron, però només pot <b>robar una pregunta</b>. Si hi ha empat, hi seuen tots els empatats.</p>
     ${live ? `<p class="order">${esc(c.text)}</p>
@@ -561,7 +564,7 @@ function superCard() {
   const kv = (l, v) => `<li><span>${l}</span><span style="margin-left:auto"><b>${v}</b></span></li>`;
   const card = g => {
     const [e, l] = ST[g.status] || ['❔', g.status], open = supOpen === g.code, np = g.players.length;
-    const feats = Object.entries(g.features || {}).filter(([, v]) => v).map(([k]) => ({ pregunta: '❓ Finestreta', carta: '💌 Carta de desitjos', aliats: '🤝 Aliats', aposta: '🎯 Apostes' })[k] || esc(k));
+    const feats = Object.entries(g.features || {}).filter(([, v]) => v).map(([k]) => ({ pregunta: '❓ Finestreta', carta: '💌 Carta de desitjos', aliats: '🤝 Aliats', aposta: '🎯 Apostes', ask: '🎁 Pregunta regalada a tothom' })[k] || esc(k));
     const att = g.attacks || {}, natt = Object.values(att).reduce((a, b) => a + b, 0), pa = g.personal.filter(q => q.a != null).length;
     const detail = !open ? '' : `
       <ul class="tasks" style="margin-top:10px">

@@ -176,7 +176,7 @@ const SCENES = {
     ['Preparo una partida ja començada. En aquesta escena els robots no responen, perquè en Biel guanyi el tron.', async () => { await startGame(); SIM.quiet(true); }],
     ['<b>L’Anna</b> llança una pregunta des d’«Organitza». Arriba a tothom alhora amb un avís.', async () => { await adm('resum'); await tap(0, '[data-act="qlaunch"]'); await tap(0, '[data-act="qlaunch"]'); }],
     ['<b>Qui respon primer seu al tron.</b> En Biel és ràpid i respon abans que els robots.', async () => { await tab(1, 'pessebre'); top(1); await tap(1, '[data-act="ans"]'); await sl(500); top(1); }],
-    ['En Biel ja és al tron! La bombolla del Caganer (només la veu ell) li ofereix <b>5 putades</b>: bloqueig, rumor fals, veu d’esquirol, caca al cap i robar una pregunta. Tria <b>💩 Caca al cap</b>.', async () => { await tap(1, '[data-act="put"][data-k="caca"]'); }],
+    ['En Biel ja és al tron! La bombolla del Caganer (només la veu ell) li ofereix les <b>putades</b>: bloqueig, rumor fals, veu d’esquirol i caca al cap (i robar una pregunta, però només quan el Caganer ja ha obert la finestreta o ha regalat preguntes). Tria <b>💩 Caca al cap</b>.', async () => { await tap(1, '[data-act="put"][data-k="caca"]'); }],
     ['Ara tria a qui. Tria la figura de l’Anna (no sap que és ella!).', async () => { await tap(1, `[data-act="victim"][data-fig="${SIM.figOf(0)}"]`); top(1); }],
     ['Mira el mòbil de l’Anna: el Caganer explica l’atac a tothom, i a «La meva figura» li surt una <b>caca al cap durant 24 hores</b>. Ningú sap qui l’ha fet.', async () => { await tab(0, 'jo'); top(0); }],
     ['Una altra pregunta: el tron torna a estar en joc.', async () => { await adm('resum'); await tap(0, '[data-act="qlaunch"]'); await tap(0, '[data-act="qlaunch"]'); }],
