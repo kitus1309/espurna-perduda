@@ -646,7 +646,14 @@ function todayCard() {
 }
 const KINDS = { opcions: 'Amb opcions (surt dibuixat a la figura)', veu: 'Àudio amb veu distorsionada', text: 'Resposta escrita' };
 // Reptes de rescat (bloqueig): llista editable i, a cada pregunta amb tron, quin toca
-const rescatLib = () => LS.get('rescatLib', null) || [...RESCATS];
+// Si l'organitzador ja té la llista desada, hi afegeix els reptes nous de RESCATS (els que ha esborrat no tornen)
+const rescatLib = () => {
+  const saved = LS.get('rescatLib', null); if (!saved) return [...RESCATS];
+  const seen = new Set(LS.get('rescatSeen', null) || RESCATS.slice(0, 16)), extra = RESCATS.filter(t => !seen.has(t) && !saved.includes(t));
+  if (extra.length) LS.set('rescatLib', saved.push(...extra) && saved);
+  if (seen.size !== RESCATS.length) LS.set('rescatSeen', RESCATS);
+  return saved;
+};
 let rescatEdit = null;
 function rescatEditor() {
   const lib = rescatLib();
