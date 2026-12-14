@@ -570,25 +570,27 @@ function adminTab() {
   const SECS = [['resum', '🏠', 'Avui'], ...(conf ? [] : [['preguntes', '❓', 'Preguntes'], ['historia', '📜', 'Història']]), ['avisos', '📣', 'Avisos'], ...(playing() ? [['mes', '🎛️', 'Més']] : []), ...(SUPER.includes(A.code) ? [['totes', '🌍', 'Totes']] : [])];
   if (!SECS.some(([k]) => k === asec)) asec = 'resum';
   const nav = `<nav class="asec">${SECS.map(([k, e, l]) => `<button data-act="asec" data-k="${k}" ${asec === k ? 'aria-current="page"' : ''}><span aria-hidden="true">${e}</span>${l}${k === 'preguntes' && reqs ? `<i class="badge">${reqs}</i>` : ''}</button>`).join('')}</nav>`;
-  const body = { resum: () => todayCard() + adminCard(), preguntes: () => (playing() ? askAdminCard() : '') + qEditor(), historia: storyCard, avisos: notifyCard, mes: () => contestAdminCard() + featuresCard() + ordersCard(), totes: superCard }[asec]();
+  const body = { resum: () => todayCard() + adminCard(), preguntes: () => (playing() ? askAdminCard() : '') + qEditor(), historia: storyCard, avisos: notifyCard, mes: () => contestAdminCard() + featuresCard() + ordersCard() + (PEEK[A.code] ? superCard(true) : ''), totes: superCard }[asec]();
   return `<h2>Organitza</h2>${nav}${body}`;
 }
 // «Totes»: totes les partides creades (només per a l'organitzador de les partides de SUPER; el servidor també ho comprova).
 // Mai lliga persona amb figura ni diu qui regala a qui.
 const SUPER = ['VNNBH'];
+// Organitzadors d'altres partides que poden fer una ullada a una partida concreta, a sota de tot de «Més» (el servidor també ho comprova)
+const PEEK = { UEJM5: 'VNNBH' };
 let SUP = null, supBusy = false, supOpen = null;
 async function loadSuper() {
   if (supBusy) return; supBusy = true;
   try { SUP = await api('pes_super_state', { p_admin: admin }); } catch (e) { SUP = { err: e.message }; }
-  supBusy = false; if (tab === 'admin' && asec === 'totes') render();
+  supBusy = false; if (tab === 'admin' && (asec === 'totes' || asec === 'mes')) render();
 }
 const ST = { lobby: ['🚪', 'Sala d’espera'], picking: ['🎲', 'Triant figures'], playing: ['🎮', 'En joc'], confirmed: ['🎁', 'Ja saben a qui regalen'], revealed: ['🎉', 'Pessebre girat'] };
 function ago(t) {
   if (!t) return '—'; const m = Math.round((Date.now() - new Date(t)) / 6e4);
   return m < 1 ? 'ara mateix' : m < 60 ? `fa ${m} min` : m < 1440 ? `fa ${Math.round(m / 60)} h` : `fa ${Math.round(m / 1440)} dies`;
 }
-function superCard() {
-  if (!SUP) { loadSuper(); return '<p class="loading">Carregant totes les partides…</p>'; }
+function superCard(peek = false) {
+  if (!SUP) { loadSuper(); return `<p class="loading">Carregant ${peek ? 'la partida ' + esc(PEEK[A.code]) : 'totes les partides'}…</p>`; }
   if (SUP.err) return `<div class="card"><p>${esc(SUP.err)}</p><button class="btn sm" data-act="sup-reload">Torna-ho a provar</button></div>`;
   const G = SUP, n = s => G.filter(g => g.status === s).length, people = G.reduce((a, g) => a + g.players.length, 0);
   const sum = `<div class="card admin"><h3>Totes les partides</h3>
@@ -626,6 +628,7 @@ function superCard() {
       ${g.status !== 'lobby' && g.status !== 'picking' ? `<p class="small muted">❓ ${g.launched.length} preguntes · ✍️ ${g.answers} respostes · 🙋 ${g.personal.length} personals · 📜 ${g.story_told}/${g.story_total}</p>` : ''}
       <button class="btn sm ghost wide" data-act="sup-open" data-k="${esc(g.code)}">${open ? 'Amaga el detall' : 'Mira-ho tot'}</button>${detail}</div>`;
   };
+  if (peek) return `<h3 class="sub">👀 Com va la partida ${esc(PEEK[A.code])}</h3>${G.map(card).join('')}<p class="small muted">Només la mires: no hi surt qui és cada figura ni qui regala a qui. <button class="btn sm ghost" data-act="sup-reload">${supBusy ? 'Actualitzant…' : '↻ Actualitza'}</button></p>`;
   return sum + G.map(card).join('') + '<p class="small muted">No hi surt mai qui és cada figura ni qui regala a qui.</p>';
 }
 // «Avui»: el que toca fer ara, amb el botó a mà (capítol següent, pregunta següent, peticions, qui no ha contestat)
