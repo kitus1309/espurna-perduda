@@ -23,7 +23,11 @@ export const FIGURES = [
   { id: 'tio', name: 'El Tió Estrenyit' },
   { id: 'gall', name: 'El Gall Afònic' },
 ];
-export const fig = id => FIGURES.find(f => f.id === id) || { id, name: id };
+// Quan el Caganer explica «Misteri resolt!», en Melcior recupera el camell: canvia el dibuix i el nom
+let CAMELL = false;
+export const setCamell = on => { CAMELL = !!on; };
+export const figPic = id => (id === 'melcior' && CAMELL ? 'melcior-camell' : id);
+export const fig = id => (id === 'melcior' && CAMELL ? { id, name: 'El Rei Melcior amb Camell' } : FIGURES.find(f => f.id === id) || { id, name: id });
 export const figl = id => { const n = fig(id).name; return n[0].toLowerCase() + n.slice(1); }; // a mig frase: «el Pastor»
 
 export const TUTORIAL = [
@@ -67,6 +71,8 @@ export const DEFAULT_QS = [
 export const UNLOCKS = {
   carta: { e: '💌', l: 'Engega la carta de desitjos' }, pregunta: { e: '❓', l: 'Obre la finestreta (preguntes personals)' },
   aliats: { e: '🤝', l: 'Obre les aliances' }, aposta: { e: '🎯', l: 'Obre les apostes' }, ask: { e: '🎁', l: 'Regala una pregunta de sí o no a tothom' },
+  camell: { e: '🐪', l: 'Torna el camell a en Melcior' },
+  dempeus: { e: '🧍', l: 'Aixeca les figures que són per terra' },
 };
 export const HISTORIA = [
   { text: 'Cada Nadal m’amaguen darrere la cova, com si fes vergonya. Doncs s’ha acabat, collons: aquest any el pessebre el munto jo… i les figures sou vosaltres. Mua-ha-ha.' },
@@ -80,9 +86,11 @@ export const HISTORIA = [
   { text: 'Parlem del meu tron: tothom s’hi vol asseure i ningú no el vol netejar. Fixeu-vos bé en qui ataca a qui: les putades també són pistes. Ningú no fot una caca al cap a qui li regala… o sí?' },
   { text: 'Els Reis, sense camell, van a peu i estan que trinen. M’han deixat les seves ordres secretes perquè les reparteixi. Ulls al mòbil abans de la propera trobada: qui compleixi la seva, net; qui no, caca al cap.' },
   { text: 'He trobat petjades de camell al costat del riu… i, al costat, trossos de paper de vàter mig rosegats. Això comença a fer pudor, i per una vegada no sóc jo.' },
+  { text: 'He passat revista al pessebre i sembla l’endemà de la Festa Major: figures estirades a la molsa, una que dorm dins el riu de paper de plata, una altra abraçada al porró… Quanta ressaca, collons! I després diuen que el guarro sóc jo.' },
   { unlock: 'aposta', text: 'Ha arribat el Tió i diu que només caga per a qui s’hi juga alguna cosa. Obro les apostes: digueu qui creieu que s’amaga darrere la figura que vau triar. Qui l’encerti, ho sabrà tothom el dia del sopar.' },
+  { unlock: 'dempeus', text: 'Prou de jeure! Una galleda d’aigua del riu, un raig de colònia i un crit dels meus: tothom dempeus, que ve Nadal i aquest pessebre fa vergonya. Les figures que eren per terra ja tornen a estar ben dretes al seu lloc. Qui torni a caure, el deixo estirat fins al sopar.' },
   { text: 'Nit de Nadal. M’he colat a la Missa del Gall i, mentre tothom cantava, he sentit dues figures que es deien el nom fluixet. No diré quines. Però al pessebre algú ja sap més del que diu.' },
-  { text: 'Misteri resolt! El camell era darrere el pont de suro, amb la panxa plena del meu paper de vàter. El lladre era ell. En Melcior ja hi torna a pujar i diu que arribaran a temps per al sopar. Els altres misteris del pessebre no seran tan fàcils.' },
+  { text: 'Misteri resolt! El camell era darrere el pont de suro, amb la panxa plena del meu paper de vàter. El lladre era ell. En Melcior ja hi torna a pujar i diu que arribaran a temps per al sopar. Els altres misteris del pessebre no seran tan fàcils.', unlock: 'camell' },
   { unlock: 'ask', text: 'Queden pocs dies i fa pena veure-us tan perduts. Última finestreta: una pregunta de sí o no per a tothom. Penseu-la bé, que no n’hi haurà més.' },
   { text: 'Demà giro el pessebre a mitges: cadascú sabrà a qui regala. Qui no hagi endevinat res, que no ploriqui. I qui ho hagi endevinat, que calli fins al sopar.' },
 ];

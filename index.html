@@ -14,7 +14,9 @@
 <meta name="apple-mobile-web-app-title" content="Pessebre">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<!-- les fonts no bloquegen l'obertura: mentre arriben, es veu la lletra del sistema -->
+<link href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="modulepreload" href="app.js"><link rel="modulepreload" href="story.js"><link rel="modulepreload" href="audio.js">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>

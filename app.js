@@ -1,4 +1,4 @@
-import { FIGURES, fig, figl, TUTORIAL, FEATURES, CAGANER_NO, HISTORIA, FINAL, RESCATS, CONCURSOS, ORDRES, PUTADES, WISH, AVISOS, UNLOCKS, QBANK } from './story.js';
+import { FIGURES, fig, figl, figPic, setCamell, TUTORIAL, FEATURES, CAGANER_NO, HISTORIA, FINAL, RESCATS, CONCURSOS, ORDRES, PUTADES, WISH, AVISOS, UNLOCKS, QBANK } from './story.js';
 import { startRec, stopRec, recording, distort, play, photoDataUrl } from './audio.js';
 
 const SB = 'https://qzzgtmmvtqctpqhirqqv.supabase.co';
@@ -54,7 +54,7 @@ const unlocked = k => playing() && !!S.game.features?.[k];
 const stealOpen = () => unlocked('pregunta') || unlocked('ask');
 const parseWish = w => { if (!w) return null; try { const j = JSON.parse(w); return j && typeof j === 'object' ? j : { want: w }; } catch { return { want: w }; } };
 function daysLeft() { if (!S?.game.date) return null; const [y, m, d] = S.game.date.split('-').map(Number); const n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((new Date(y, m - 1, d) - n) / 864e5); }
-const img = (id, cls = '') => `<img src="fig/${id}.webp" alt="" class="${cls}" width="400" height="400" decoding="async">`;
+const img = (id, cls = '') => `<img src="fig/${figPic(id)}.webp" alt="" class="${cls}" width="400" height="400" decoding="async">`;
 
 // ---------- servidor ----------
 async function api(fn, args) {
@@ -68,16 +68,16 @@ function flush() { if (SIM) return; fetch(`${SB}/functions/v1/pes-push`, { metho
 async function load(force) {
   if (!token) { if (force || !$('#app').innerHTML.trim()) render(); return; } // sense sessió no cal refrescar (esborraria el que escrius)
   try {
-    const s = await api('pes_state', { p_token: token });
-    let a = null;
-    if (admin) { try { a = await api('pes_admin_state', { p_admin: admin }); } catch { a = null; } }
+    // les dues alhora (abans anaven una darrere l'altra)
+    const [s, a] = await Promise.all([api('pes_state', { p_token: token }), admin ? api('pes_admin_state', { p_admin: admin }).catch(() => null) : null]);
+    if (!SIM) LS.set('cache', { t: token, s, a });
     // també es redibuixa si només canvia el que veu l'organitzador (p. ex. algú demana una pregunta)
-    const changed = JSON.stringify([s, a]) !== JSON.stringify([S, A]); S = s; A = a;
+    const changed = JSON.stringify([s, a]) !== JSON.stringify([S, A]); S = s; A = a; setCamell(S?.game?.features?.camell);
     await loadContestPhotos();
     const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || [...document.querySelectorAll('#app textarea, #app input:not([type=hidden])')].some(x => x.value && x.value !== x.defaultValue);
     if (force || (changed && !typing && !recording())) render();
   } catch (e) {
-    if (e.code === 'NO_PLAYER') { LS.del('token'); LS.del('admin'); token = admin = null; S = null; render(); }
+    if (e.code === 'NO_PLAYER') { LS.del('token'); LS.del('admin'); LS.del('cache'); token = admin = null; S = null; render(); }
     else if (!S) $('#app').innerHTML = `<p class="loading">No hi ha connexió. <button class="btn sm" data-act="retry">Torna-ho a provar</button></p>`;
   }
 }
@@ -87,9 +87,16 @@ const qdef = id => S.questions.find(q => q.id === id);
 function stickers(f) {
   return f.answers.map(a => { const q = qdef(a.qdef); return q?.kind === 'opcions' ? q.opts.find(o => o.t === a.answer) : null; }).filter(Boolean);
 }
+// estirada a terra si ha contestat «pels terres»… però no si el Caganer ha aixecat tothom després d'aquella pregunta
+// (features.dempeus = quantes preguntes hi havia llançades quan ho va explicar)
+function jeu(f) {
+  const up = S.game.features?.dempeus, from = typeof up === 'number' ? up : up ? Infinity : 0;
+  return f.answers.some(a => { const i = S.questions.findIndex(q => q.id === a.qdef), q = S.questions[i];
+    return i >= from && q?.kind === 'opcions' && q.opts.find(o => o.t === a.answer)?.pose === 'terra'; });
+}
 const pendingQs = () => playing() ? S.questions.filter(q => !S.myAnswers.includes(q.id)) : [];
 function figCard(f, o = {}) {
-  const st = stickers(f), terra = st.some(s => s.pose === 'terra'), audios = f.answers.filter(a => a.answer === 'AUDIO').length;
+  const st = stickers(f), terra = jeu(f), audios = f.answers.filter(a => a.answer === 'AUDIO').length;
   const tag = o.tag ? `<span class="ftag">${o.tag}</span>` : '';
   return `<${o.btn ? 'button' : 'div'} class="fcard ${o.cls || ''} ${f.blocked ? 'blk' : ''}" ${o.btn ? `data-act="${o.btn}" data-fig="${esc(f.figure)}"` : ''} ${o.disabled ? 'disabled' : ''}>
     ${tag}<div class="fstage">${img(f.figure, terra ? 'terra' : '')}
@@ -564,7 +571,7 @@ function superCard() {
   const kv = (l, v) => `<li><span>${l}</span><span style="margin-left:auto"><b>${v}</b></span></li>`;
   const card = g => {
     const [e, l] = ST[g.status] || ['❔', g.status], open = supOpen === g.code, np = g.players.length;
-    const feats = Object.entries(g.features || {}).filter(([, v]) => v).map(([k]) => ({ pregunta: '❓ Finestreta', carta: '💌 Carta de desitjos', aliats: '🤝 Aliats', aposta: '🎯 Apostes', ask: '🎁 Pregunta regalada a tothom' })[k] || esc(k));
+    const feats = Object.entries(g.features || {}).filter(([, v]) => v).map(([k]) => ({ pregunta: '❓ Finestreta', carta: '💌 Carta de desitjos', aliats: '🤝 Aliats', aposta: '🎯 Apostes', ask: '🎁 Pregunta regalada a tothom', camell: '🐪 El camell ha tornat', dempeus: '🧍 Tothom dempeus' })[k] || esc(k));
     const att = g.attacks || {}, natt = Object.values(att).reduce((a, b) => a + b, 0), pa = g.personal.filter(q => q.a != null).length;
     const detail = !open ? '' : `
       <ul class="tasks" style="margin-top:10px">
@@ -974,6 +981,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) load
 setInterval(() => { if (!document.hidden) load(); }, SIM ? 3000 : 10000);
 // quan arriba un avís amb l'app oberta, es refresca de seguida
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'refresh') load(); });
-if (SIM) { view = 'tutorial'; load(true); } else if (token) load(true); else render();
+// per obrir de seguida: es pinta el que es va veure l'últim cop i, mentrestant, es demana l'estat nou al servidor
+if (SIM) { view = 'tutorial'; load(true); }
+else if (token) { const c = LS.get('cache'); if (c?.t === token && c.s) { S = c.s; A = c.a; setCamell(S.game?.features?.camell); try { render(); } catch { S = A = null; } } load(true); }
+else render();
 // sense zoom amb pinça (Safari de l’iPhone no fa cas del viewport)
 ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
