@@ -172,3 +172,20 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .cph img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
 .cph span{display:block;padding:6px;font-size:13px;font-weight:800;background:#000a;color:#fff}
 .cph.on,.cph.win{border-color:var(--gold)}.cph[disabled]{cursor:default}.cph[disabled]:not(.win) img{opacity:.85}
+
+/* barretina al cap de les figures */
+.barret{position:absolute;z-index:2;pointer-events:none;transform:rotate(-6deg)}
+.barret img{display:block;width:100%;height:auto;filter:drop-shadow(0 2px 2px #0007)}
+
+/* nevada: figures glaçades, pistes tapades, boles de neu i neu que cau */
+.fstage.neu>img{filter:drop-shadow(0 6px 6px #0008) saturate(.45) brightness(1.12) hue-rotate(-10deg)}
+.fstage.neu::after{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:12px;
+  background:radial-gradient(circle at 22% 18%,#fff 0 3px,#0000 4px),radial-gradient(circle at 70% 12%,#fff 0 4px,#0000 5px),radial-gradient(circle at 48% 40%,#fffc 0 3px,#0000 4px),
+    radial-gradient(circle at 82% 55%,#fff 0 3px,#0000 4px),radial-gradient(circle at 15% 62%,#fffc 0 4px,#0000 5px),radial-gradient(circle at 60% 78%,#fff 0 3px,#0000 4px),
+    linear-gradient(#dff3ff55,#dff3ff22 60%,#fff8)}
+.bola{position:absolute;top:38%;left:50%;transform:translateX(-50%);z-index:3;font:800 15px Nunito;background:#fff;color:#14213f;border-radius:14px;padding:2px 8px;box-shadow:0 2px 6px #0006;animation:bob 1.6s ease-in-out infinite}
+.card.nevada{background:linear-gradient(160deg,#7cc6ff33,#ffffff08)}
+body.nevant::before{content:'';position:fixed;inset:-100px 0 0;z-index:50;pointer-events:none;opacity:.7;
+  background-image:radial-gradient(#fff 1.5px,#0000 2.5px),radial-gradient(#fffa 1px,#0000 2px);background-size:90px 90px,55px 55px;background-position:0 0,20px 30px;animation:neva 9s linear infinite}
+@keyframes neva{to{background-position:30px 90px,-10px 140px}}
+@media (prefers-reduced-motion:reduce){body.nevant::before{animation:none}}

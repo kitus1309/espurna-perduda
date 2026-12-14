@@ -23,11 +23,19 @@ export const FIGURES = [
   { id: 'tio', name: 'El Tió Estrenyit' },
   { id: 'gall', name: 'El Gall Afònic' },
 ];
-// Quan el Caganer explica «Misteri resolt!», en Melcior recupera el camell: canvia el dibuix i el nom
-let CAMELL = false;
-export const setCamell = on => { CAMELL = !!on; };
-export const figPic = id => (id === 'melcior' && CAMELL ? 'melcior-camell' : id);
-export const fig = id => (id === 'melcior' && CAMELL ? { id, name: 'El Rei Melcior amb Camell' } : FIGURES.find(f => f.id === id) || { id, name: id });
+// Figures que canvien quan el Caganer explica el capítol que les resol: nou dibuix i nou nom
+export const CANVIS = {
+  camell: { fig: 'melcior', pic: 'melcior-camell', name: 'El Rei Melcior amb Camell' },
+  gall: { fig: 'gall', pic: 'gall-cantaire', name: 'El Gall Cantaire' },
+  tio: { fig: 'tio', pic: 'tio-desembussat', name: 'El Tió Desembussat' },
+  peix: { fig: 'pescador', pic: 'pescador-sincer', name: 'El Pescador Sincer' },
+};
+// on va la barretina de cada dibuix: [esquerra %, dalt %, amplada %] (el Tió, el Pastor, el Músic i el del Porró ja en porten)
+export const BARRETINA = {'angel': [33.4, -6.4, 25.2], 'bou': [40.4, -4.1, 22.0], 'bugadera': [23.2, -9.2, 30.0], 'castanyera': [45.6, -9.2, 30.0], 'dimoni': [40.1, -9.2, 30.0], 'filadora': [32.1, -9.4, 30.0], 'forner': [20.1, -7.6, 27.5], 'gall': [51.4, -5.2, 30.0], 'gall-cantaire': [40.0, -10.7, 30.0], 'llenyataire': [41.5, -9.2, 30.0], 'melcior': [28.7, -6.9, 26.5], 'melcior-camell': [17.7, -2.2, 24.5], 'mula': [23.1, -9.7, 30.0], 'ous': [33.3, -1.7, 30.0], 'ovella': [34.0, -4.9, 30.0], 'pastora': [34.4, -9.2, 30.0], 'patge': [8.4, -9.2, 30.0], 'pescador': [18.6, -9.2, 30.0], 'pescador-sincer': [25.3, -7.7, 30.0]};
+let ACTIUS = {}; // figura → canvi, segons el que ja ha explicat el Caganer en aquesta partida
+export const setFeatures = (F = {}) => { ACTIUS = {}; for (const [k, c] of Object.entries(CANVIS)) if (F?.[k]) ACTIUS[c.fig] = c; };
+export const figPic = id => ACTIUS[id]?.pic || id;
+export const fig = id => (ACTIUS[id] ? { id, name: ACTIUS[id].name } : FIGURES.find(f => f.id === id) || { id, name: id });
 export const figl = id => { const n = fig(id).name; return n[0].toLowerCase() + n.slice(1); }; // a mig frase: «el Pastor»
 
 export const TUTORIAL = [
@@ -73,6 +81,11 @@ export const UNLOCKS = {
   aliats: { e: '🤝', l: 'Obre les aliances' }, aposta: { e: '🎯', l: 'Obre les apostes' }, ask: { e: '🎁', l: 'Regala una pregunta de sí o no a tothom' },
   camell: { e: '🐪', l: 'Torna el camell a en Melcior' },
   dempeus: { e: '🧍', l: 'Aixeca les figures que són per terra' },
+  gall: { e: '🐓', l: 'El Gall recupera la veu (es diu el Gall Cantaire)' },
+  tio: { e: '🪵', l: 'El Tió caga (es diu el Tió Desembussat)' },
+  peix: { e: '🐟', l: 'El Pescador ensenya el peix (es diu el Pescador Sincer)' },
+  nevada: { e: '❄️', l: 'Fa una nevada: tot glaçat fins que es desglaci (24 h com a màxim)' },
+  barretina: { e: '🧣', l: 'Barretina per a totes les figures' },
 };
 export const HISTORIA = [
   { text: 'Cada Nadal m’amaguen darrere la cova, com si fes vergonya. Doncs s’ha acabat, collons: aquest any el pessebre el munto jo… i les figures sou vosaltres. Mua-ha-ha.' },
@@ -80,17 +93,26 @@ export const HISTORIA = [
   { text: 'Alerta: algú m’ha robat el rotllo de paper de vàter del racó. Al pessebre hi ha un lladre, i jo estic en una postura molt compromesa. Si veieu alguna figura amb paper de més, m’aviseu.' },
   { unlock: 'pregunta', text: 'He fet un forat a la paret de la cova i hi he posat una finestreta. Per aquí em podeu demanar una pregunta de sí o no sobre la figura que vau triar. Jo decideixo si l’obro. Si porteu torrons, l’obro més.' },
   { text: 'He repassat les vostres respostes al meu quadern. Hi ha figures que menteixen més que el Dimoni. Però recordeu: la gent enganya, les pistes no tant. Mireu com va vestida la vostra figura i què diu per la ràdio.' },
+  { text: 'El Pescador Mentider diu que ha pescat un peix més gran que la cova. Ningú no se’l creu: l’any passat deia que havia pescat una sirena, i era una bossa del Mercadona.' },
   { unlock: 'aliats', text: 'Fa anys que el bou i la mula es passen pistes d’amagat. Doncs vosaltres també: ja podeu fer aliances, fins a dues per cap. Veureu les pistes de la figura que investiga el vostre aliat. I si un dia hi veieu la vostra pròpia cara… ja sabeu qui us fa el regal.' },
   { text: 'Drama al pessebre: el camell dels Reis ha desaparegut. En Melcior diu que l’últim cop el van veure prop de la cova, menjant molsa. Jo no he estat. Jo només cago.' },
   { unlock: 'ask', text: 'S’ha glaçat el riu de paper de plata i el Pastor ha caigut de cul. M’he rigut tant que avui estic generós: tothom té una pregunta de sí o no de regal. Feu-la ara o guardeu-la.' },
   { text: 'Parlem del meu tron: tothom s’hi vol asseure i ningú no el vol netejar. Fixeu-vos bé en qui ataca a qui: les putades també són pistes. Ningú no fot una caca al cap a qui li regala… o sí?' },
+  { text: 'El Tió Estrenyit fa dies que fa força i no caga res. Li hem donat pell de mandarina, aigua i una manteta, i res. Diu que és l’estrès de Nadal. Jo, que d’això en sé un niu, li he donat quatre consells.' },
   { text: 'Els Reis, sense camell, van a peu i estan que trinen. M’han deixat les seves ordres secretes perquè les reparteixi. Ulls al mòbil abans de la propera trobada: qui compleixi la seva, net; qui no, caca al cap.' },
+  { text: 'El Gall Afònic ha intentat cantar a les set del matí i només li ha sortit un esgarip. Diu que va cridar massa al karaoke de la Festa Major. Sense gall, al pessebre no es lleva ningú. Jo encara menys.' },
   { text: 'He trobat petjades de camell al costat del riu… i, al costat, trossos de paper de vàter mig rosegats. Això comença a fer pudor, i per una vegada no sóc jo.' },
+  { unlock: 'peix', text: 'Avui el Pescador ha arribat arrossegant un peix enorme pel riu de paper de plata. Era veritat! Des d’ara és el Pescador Sincer… tot i que el peix fa una pudor que ni jo, i mira que tinc nivell.' },
   { text: 'He passat revista al pessebre i sembla l’endemà de la Festa Major: figures estirades a la molsa, una que dorm dins el riu de paper de plata, una altra abraçada al porró… Quanta ressaca, collons! I després diuen que el guarro sóc jo.' },
   { unlock: 'aposta', text: 'Ha arribat el Tió i diu que només caga per a qui s’hi juga alguna cosa. Obro les apostes: digueu qui creieu que s’amaga darrere la figura que vau triar. Qui l’encerti, ho sabrà tothom el dia del sopar.' },
+  { unlock: 'nevada', text: 'NEVADA! M’he llevat i el pessebre és blanc: la neu tapa les figures i no se’ls veu ni una pista, el meu tron s’ha glaçat (i jo hi tenia el cul enganxat) i els missatges dels aliats s’han quedat congelats pel camí. Per desglaçar-ho, envieu-me fotos de coses calentes. Mentrestant, a llançar boles de neu! Si no, es fondrà sol en 24 hores.' },
+  { unlock: 'gall', text: 'La Castanyera li ha fet al Gall uns caramels de mel i farigola i… QUIQUIRIQUÍ! Ha recuperat la veu. Des d’ara és el Gall Cantaire, i no calla ni amb un mitjó a la boca. Aneu-vos acostumant a llevar-vos d’hora.' },
   { unlock: 'dempeus', text: 'Prou de jeure! Una galleda d’aigua del riu, un raig de colònia i un crit dels meus: tothom dempeus, que ve Nadal i aquest pessebre fa vergonya. Les figures que eren per terra ja tornen a estar ben dretes al seu lloc. Qui torni a caure, el deixo estirat fins al sopar.' },
+  { text: 'He posat el Tió al costat del meu racó perquè agafi idees. Res. Ni un torró, ni una neula, ni un trist caramel. Això ja és un cas mèdic. Si algú té prunes seques, que les porti.' },
   { text: 'Nit de Nadal. M’he colat a la Missa del Gall i, mentre tothom cantava, he sentit dues figures que es deien el nom fluixet. No diré quines. Però al pessebre algú ja sap més del que diu.' },
+  { unlock: 'tio', text: 'PATAPAM! Després de tot el desembre fent força, el Tió ha cagat per fi: torrons, neules, una bufanda i un mitjó desaparellat. Des d’ara és el Tió Desembussat, i fa un somriure de pau que fa enveja. Jo, orgullós com un pare.' },
   { text: 'Misteri resolt! El camell era darrere el pont de suro, amb la panxa plena del meu paper de vàter. El lladre era ell. En Melcior ja hi torna a pujar i diu que arribaran a temps per al sopar. Els altres misteris del pessebre no seran tan fàcils.', unlock: 'camell' },
+  { unlock: 'barretina', text: 'Per les festes, barretina per a tothom! Me n’han sobrat de la meva col·lecció i les he repartit per tot el pessebre. Ara sí que sembla un pessebre com cal. Qui se la tregui, caca al cap.' },
   { unlock: 'ask', text: 'Queden pocs dies i fa pena veure-us tan perduts. Última finestreta: una pregunta de sí o no per a tothom. Penseu-la bé, que no n’hi haurà més.' },
   { text: 'Demà giro el pessebre a mitges: cadascú sabrà a qui regala. Qui no hagi endevinat res, que no ploriqui. I qui ho hagi endevinat, que calli fins al sopar.' },
 ];
@@ -106,6 +128,12 @@ export const CAGANER_NO = [
   'La ràdio pirata està petada. Torna-ho a provar més tard.',
   'El tió diu que aquest any t’has portat com el cul.',
   'Massa curiositat fa mal de panxa. I d’això jo en sé un niu.',
+  'La finestreta està tancada per inventari. De paper de vàter.',
+  'Torna demà. O l’any que ve. O mai.',
+  'El bou i la mula diuen que no. I ells manen més que jo.',
+  'Aquesta pregunta fa més pudor que jo. Denegada.',
+  'Primer fes deu flexions. Després ja veurem.',
+  'Estic de vacances fins a Reis. Bé, fins que em vingui de gust.',
 ];
 
 // Ordres secretes per a la propera quedada
@@ -126,6 +154,22 @@ export const ORDRES = [
   'Saluda algú amb una reverència.',
   'Recomana una pel·lícula que no has vist.',
   'Aplaudeix quan arribi el menjar.',
+  'Fes un compliment exagerat a algú per una cosa que no ho mereix.',
+  'Digues «això ho deia la meva iaia» després de qualsevol frase.',
+  'Imita el Caganer (ajupit) almenys un cop durant la nit.',
+  'Fes una foto a algú sense que se n’adoni i ensenya-li al final.',
+  'Explica una anècdota inventada com si fos veritat.',
+  'Respon «ho haurem de consultar amb el tió» a una pregunta.',
+  'Porta un objecte estrany a la butxaca i treu-lo a la taula.',
+  'Proposa un brindis «per les figures del pessebre».',
+  'Pregunta a algú si ja ha comprat el regal, amb cara de sospita.',
+  'Canvia de cadira tres vegades durant el sopar.',
+  'Fes servir la paraula «extraordinari» sempre que puguis.',
+  'Digues el nom d’algú malament (i fes veure que no te n’adones).',
+  'Cada cop que algú beu, beu tu també (aigua val).',
+  'Xiula la melodia d’una nadala mentre esperes.',
+  'Fes que algú et passi la sal tres vegades.',
+  'Comença una frase amb «Com diu el Caganer…».',
 ];
 
 // Putades del Tron
@@ -144,6 +188,18 @@ export const CONCURSOS = [
   'La decoració de Nadal més cutre que tinguis.',
   'Un tió fet amb el que vulguis (i amb manta).',
   'La mascota (o el peluix) més nadalenca possible.',
+  'El ninot de neu més original sense neu.',
+  'Una nadala representada amb objectes (els altres l’han d’endevinar).',
+  'El caganer més petit que siguis capaç de fer.',
+  'La sabata més vella que tinguis, decorada de Nadal.',
+  'Un àngel fet amb paper de vàter.',
+  'L’esmorzar més nadalenc del món.',
+  'Un estel de Nadal fet amb el que tinguis a mà.',
+  'El jersei (o mitjó) més horrorós, posat a una cadira.',
+  'La teva nevera convertida en pessebre.',
+  'Un ninot amb cara de «m’han fotut caca al cap».',
+  'El racó més cutre del teu pis, decorat de Nadal en 5 minuts.',
+  'Una escultura feta només amb torrons, neules o galetes.',
 ];
 // Reptes de rescat: fotos que NO delatin qui ets (res de cares, mans ni coses de casa reconeixibles)
 export const RESCATS = [
@@ -153,6 +209,16 @@ export const RESCATS = [
   'Fes un ninot de neu amb paper de vàter i fes-li una foto.',
   'Fes un pessebre en miniatura amb coses de la nevera i fes-ne una foto.',
   'Posa un barret de Nadal (fet amb el que vulguis) a una tassa i fes-li una foto.',
+  'Fes una corona de rei amb paper d’alumini i posa-la a una ampolla.',
+  'Fes un camell amb una pinça, un mitjó o el que vulguis.',
+  'Escriu «PERDÓ, CAGANER» amb monedes o botons.',
+  'Fes un tió amb un rotllo de paper de vàter i una manta.',
+  'Dibuixa a qui creus que et regala (sense nom!) i fes-ne una foto.',
+  'Fes una estrella de Nadal amb coberts.',
+  'Posa ulls a una fruita i fes-la plorar perquè la deixin sortir.',
+  'Fes un pessebre dins d’una tassa.',
+  'Escriu una carta als Reis de 3 línies demanant perdó.',
+  'Fes un ninot amb taps d’ampolla.',
 ];
 
 export const WISH = {
@@ -176,6 +242,12 @@ export const AVISOS = [
   { g: 'general', t: '🎄 Bon dia, pessebre!', b: 'El Caganer s’ha llevat amb ganes de marro. Obre l’app, que hi ha novetats.' },
   { g: 'general', t: '🍽️ Falten {dies} dies pel sopar', b: 'I encara no saps qui s’amaga darrere la teva figura? Investiga, que el temps vola.' },
   { g: 'general', t: '🎁 I el regal, què?', b: 'Falten {dies} dies, {nom}. Si penses regalar mitjons, almenys que siguin de Nadal.' },
+  { g: 'recorda', t: '🧻 Se m’acaba el paper', b: '{nom}, tinc el rotllo a les últimes i tu encara no has contestat. Fes-ho abans que hagi d’improvisar.' },
+  { g: 'recorda', t: '🐫 Ni el camell va tan lent', b: '{nom}, el camell va trigar dies a tornar i ho entenc. Tu, que tens mòbil, no tens excusa: «{pregunta}».' },
+  { g: 'recompte', t: '🎰 La quiniela del Caganer', b: 'Apostes obertes: qui serà l’últim a contestar? De moment queden {queden} candidats.' },
+  { g: 'general', t: '❄️ Fa fred al pessebre', b: 'I tu aquí sense obrir l’app. Escalfa’t una mica i mira què passa, {nom}.' },
+  { g: 'general', t: '👀 T’estic vigilant', b: 'Des del meu racó ho veig tot, {nom}. Tot. Fins i tot el que no vols que vegi.' },
+  { g: 'general', t: '🍷 Recompte de sopar', b: 'Falten {dies} dies. Aneu escalfant: ja hi ha qui sap qui s’amaga darrere la seva figura…' },
   { g: 'general', t: '🤫 Corre un rumor', b: 'Diuen que algú ja sap qui s’amaga darrere la seva figura. I tu, {nom}, ho saps o vas més perdut que el Pastor?' },
 ];
 
@@ -215,4 +287,36 @@ export const QBANK = [
   { kind: 'text', q: 'Quin emoji fas servir més?', opts: [] },
   { kind: 'text', q: 'Què demanaries als Reis si no hi hagués límit?', opts: [] },
   { kind: 'text', q: 'El teu plat preferit de la iaia.', opts: [] },
+  { kind: 'opcions', q: 'Quina mena de conductor ets?', opts: o('🐢|Prudent fins a l’exasperació', '🏎️|Pilot de Fórmula 1', '🗺️|Sempre perdut', '🚌|No condueixo, em porten') },
+  { kind: 'opcions', q: 'El teu esmorzar de diumenge', opts: o('🥐|Croissant i cafè', '🍳|Ous i bacon', '🥪|Entrepà de pernil', '🛏️|No esmorzo, dormo') },
+  { kind: 'opcions', q: 'A la discoteca, on et trobem?', opts: o('🕺|Al mig de la pista', '🍸|A la barra', '🚬|A fora xerrant', '🧥|Al guarda-roba, volent marxar') },
+  { kind: 'opcions', q: 'La teva relació amb el mòbil', opts: o('🔋|Sempre al 100%', '🪫|Sempre a l’1%', '📵|El perdo cada dia', '📱|Me’l menjo de tant mirar-lo') },
+  { kind: 'opcions', q: 'Quin superpoder voldries?', opts: o('🫥|Ser invisible', '✈️|Volar', '🧠|Llegir la ment', '⏸️|Aturar el temps') },
+  { kind: 'opcions', q: 'Com celebres un gol?', opts: o('🙌|Cridant com un boig', '🍺|Brindant', '😐|Ni me n’adono', '📺|Què és el futbol?') },
+  { kind: 'opcions', q: 'Què et posa més nerviós?', opts: o('🎤|Parlar en públic', '🕷️|Les aranyes', '✈️|Els avions', '📞|Trucar per telèfon') },
+  { kind: 'opcions', q: 'La teva habitació ara mateix', opts: o('✨|Impecable', '🧺|Muntanya de roba a la cadira', '🌪️|Ha passat un huracà', '🙈|Millor no parlar-ne') },
+  { kind: 'opcions', q: 'Quina mena de turista ets?', opts: o('📸|Mil fotos', '🗺️|Tot planificat al minut', '🍝|Vaig a menjar', '🛌|Hotel i piscina') },
+  { kind: 'opcions', q: 'Si guanyessis la loteria de Nadal…', opts: o('🏝️|Me’n vaig a una illa', '🏠|Pago la hipoteca', '🎉|Festa per a tothom', '🤐|No ho diria a ningú') },
+  { kind: 'opcions', q: 'A quina hora et lleves en vacances?', opts: o('🌅|A les 7, com sempre', '☀️|Cap a les 10', '🍽️|A l’hora de dinar', '🌙|Quan es fa fosc|terra') },
+  { kind: 'opcions', q: 'Al karaoke cantes…', opts: o('🎸|Rock català', '💃|Reggaeton', '🎭|Una balada dramàtica', '🙅|No canto ni mort') },
+  { kind: 'opcions', q: 'La teva tècnica al Trivial', opts: o('🧠|Ho sé tot', '🎲|Ho endevino tot', '🙄|M’enfado quan perdo', '🍪|Jo només vinc a menjar') },
+  { kind: 'opcions', q: 'Com et prens el cafè?', opts: o('☕|Sol, ben fort', '🥛|Amb llet', '🧊|Amb gel', '🍵|No en prenc, sóc de te') },
+  { kind: 'opcions', q: 'Si fossis una figura del pessebre…', opts: o('👑|Un Rei, és clar', '🐑|Un pastor tranquil', '💩|El Caganer, sense vergonya', '⭐|L’estrella, que brilla') },
+  { kind: 'opcions', q: 'Què fas quan no pots dormir?', opts: o('📱|Mòbil fins que caic', '🐑|Compto ovelles', '🍪|Vaig a la nevera', '📚|Llegeixo') },
+  { kind: 'opcions', q: 'Com reacciones a un regal que no t’agrada?', opts: o('😍|Actuació d’Oscar', '😐|Cara de pòquer', '🙃|«Ai, que original»', '🔁|El regalo a un altre') },
+  { kind: 'opcions', q: 'L’últim que surt d’una festa…', opts: o('🙋|Sóc jo, sempre', '🧹|Ajudo a recollir', '👋|Jo ja fa hores que dormo', '🫠|Em troben al sofà|terra') },
+  { kind: 'veu', q: 'Fes el teu millor «Mua-ha-ha» de dolent de pel·lícula.', opts: [] },
+  { kind: 'veu', q: 'Narra un gol com si fossis a la ràdio.', opts: [] },
+  { kind: 'veu', q: 'Demana un cafè com si fossis una persona molt pija.', opts: [] },
+  { kind: 'veu', q: 'Explica què vas fer ahir com si fos un tràiler de pel·lícula.', opts: [] },
+  { kind: 'veu', q: 'Fes el so del Tió quan caga.', opts: [] },
+  { kind: 'veu', q: 'Digues un embarbussament tan ràpid com puguis.', opts: [] },
+  { kind: 'text', q: 'El teu plan perfecte de diumenge, en tres paraules.', opts: [] },
+  { kind: 'text', q: 'Un menjar que no suportes.', opts: [] },
+  { kind: 'text', q: 'L’última sèrie que has vist sencera.', opts: [] },
+  { kind: 'text', q: 'Un lloc on tornaries demà mateix.', opts: [] },
+  { kind: 'text', q: 'El teu primer concert.', opts: [] },
+  { kind: 'text', q: 'Un talent inútil que tens.', opts: [] },
+  { kind: 'text', q: 'L’app que més fas servir (a part del WhatsApp).', opts: [] },
+  { kind: 'text', q: 'La teva paraula catalana preferida.', opts: [] },
 ];

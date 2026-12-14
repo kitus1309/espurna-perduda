@@ -19,6 +19,16 @@ const id = () => Math.random().toString(36).slice(2, 10);
 export function createSim() {
   let story;
   let contests = [];
+  let snow = []; // nevada: boles i fotos calentes
+  const snowing = () => !!g.features.nevada && new Date(g.features.nevada.until) > Date.now();
+  const snowNeed = () => Math.max(2, Math.ceil(P.filter(p => p.figure).length / 2));
+  function thaw(why) {
+    if (!g.features.nevada) return; delete g.features.nevada; snow = [];
+    say({ fotos: 'Entre totes les fotos calentes heu fos la neu! El pessebre torna a estar desglaçat: es tornen a veure les pistes, el meu tron ja no està glaçat i els aliats es poden tornar a escriure.', temps: 'Han passat 24 hores i la neu s’ha fos sola (no gràcies a vosaltres, gandules). Tot torna a la normalitat.' }[why] || 'He encès la xemeneia i s’ha fos tota la neu. Pessebre desglaçat!', null, 'nou');
+  }
+  const snowState = me => { if (g.features.nevada && !snowing()) thaw('temps'); if (!snowing()) return null; const n = g.features.nevada, mine = snow.filter(x => x.player === me?.id);
+    const balls = {}; snow.filter(x => x.kind === 'bola').forEach(x => { balls[x.target] = (balls[x.target] || 0) + 1; });
+    return { id: n.id, until: n.until, need: snowNeed(), photos: snow.filter(x => x.kind === 'foto').length, sent: mine.some(x => x.kind === 'foto'), myBall: mine.find(x => x.kind === 'bola')?.target || null, balls }; };
   let g, P, answers, thrones, attacks, votes, orders, questions, alliances, msgs, feed, seq, qdefs, batch, askReqs;
   const subs = new Set();
   const DAY = 864e5;
@@ -36,7 +46,7 @@ export function createSim() {
   function reset() {
     qdefs = DEFAULT_QS.map((q, i) => ({ id: i + 1, ...q, opts: q.opts.map(o => ({ ...o })), launchedAt: null, throne: true })); seq = 100; batch = 0;
     story = HISTORIA.map((h, i) => ({ id: 500 + i, text: h.text, unlock: h.unlock || null, told: false }));
-    contests = [];
+    contests = []; snow = [];
     answers = []; thrones = []; attacks = []; votes = []; orders = []; questions = []; alliances = []; msgs = []; feed = []; askReqs = [];
     g = { name: 'La colla (simulació)', code: 'DEMO1', status: 'lobby', features: {}, date: new Date(Date.now() + 25 * 864e5).toISOString().slice(0, 10) };
     P = [...HUMANS.map((h, i) => ({ id: 'h' + i, token: 'h' + i, name: h.name, figure: null, prefer: h.fig, bot: null })),
@@ -112,7 +122,7 @@ export function createSim() {
   function doAnswer(me, qid, text) {
     const q = qdefs.find(x => x.id === qid);
     answers.push({ player: me.id, qdef: qid, answer: text });
-    if (!q.throne || thrones.some(t => t.qdef === qid) || thrones.slice(-2).filter(t => t.player === me.id).length >= 2) return false;
+    if (!q.throne || snowing() || thrones.some(t => t.qdef === qid) || thrones.slice(-2).filter(t => t.player === me.id).length >= 2) return false;
     thrones.push({ qdef: qid, player: me.id, used: false });
     say('Algú ja seu al Tron del Caganer… Tremoleu.');
     if (me.bot) botPutada(me);
@@ -121,6 +131,7 @@ export function createSim() {
   function doPutada(me, kind, figure, text) {
     const th = thrones.find(t => t.player === me.id && !t.used && t.qdef != null) || thrones.find(t => t.player === me.id && !t.used);
     if (!th || g.status !== 'playing') fail('NO_TRON');
+    if (snowing()) fail('GLACAT');
     if (th.only && kind !== th.only) fail('NOMES_ROBAR');
     const t = byFig(figure) || fail('NO_PERMIS');
     if (kind === 'rumor' && !String(text || '').trim()) fail('BUIT');
@@ -197,6 +208,7 @@ export function createSim() {
       alliances: alliances.filter(a => (a.a === me.id || a.b === me.id) && a.status !== 'declined').map(a => { const o = byId(a.a === me.id ? a.b : a.a);
         return { id: a.id, status: a.status, mine: a.a === me.id, other: o.figure, targetFigure: a.status === 'accepted' && g.features.aliats ? byId(o.target)?.figure || null : null,
           msgs: msgs.filter(m => m.al === a.id && a.status === 'accepted').map(m => ({ me: m.from === me.id, body: m.body, at: m.at || '' })) }; }),
+      nevada: snowState(me),
       contest: (() => { const c = curContest(); if (!c || (c.status === 'fet' && c.closed < Date.now() - 2 * DAY)) return null;
         return { id: c.id, text: c.text, status: c.status, sent: c.photos.some(x => x.player === me.id), myVote: c.votes.find(v => v.voter === me.id)?.photo ?? null, photos: c.photos.length, won: c.wins.includes(me.id) }; })(),
       roster: P.filter(p => p.id !== me.id).map(p => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)),
@@ -215,6 +227,13 @@ export function createSim() {
       const q = qdefs.find(x => x.id === a.p_qdef); if (!q || !q.launchedAt) fail('NO_PERMIS'); if (!String(a.p_answer || '').trim()) fail('BUIT');
       if (q.kind === 'opcions' && !q.opts.some(o => o.t === a.p_answer)) fail('NO_PERMIS');
       if (answers.some(x => x.player === me.id && x.qdef === q.id)) fail('JA_RESPOST'); return { throne: doAnswer(me, q.id, a.p_answer) }; },
+    pes_snowball: a => { const me = byTok(a.p_token); if (g.status !== 'playing' || !snowing()) fail('ENCARA_NO'); const t = byFig(a.p_figure) || fail('NO_PERMIS'); if (t.id === me.id) fail('LA_TEVA');
+      if (snow.some(x => x.player === me.id && x.kind === 'bola')) fail('JA_BOLA'); snow.push({ player: me.id, kind: 'bola', target: a.p_figure }); say(`Algú ha llançat una bola de neu a ${figl(a.p_figure)}. PLAF! ❄️`, null, 'nou'); },
+    pes_thaw_photo: a => { const me = byTok(a.p_token); if (g.status !== 'playing' || !snowing()) fail('ENCARA_NO');
+      snow = snow.filter(x => !(x.player === me.id && x.kind === 'foto')); snow.push({ id: ++seq, player: me.id, kind: 'foto', photo: a.p_photo });
+      if (snow.filter(x => x.kind === 'foto').length >= snowNeed()) { thaw('fotos'); return { thawed: true }; } return { thawed: false }; },
+    pes_thaw_photos: a => { const me = byTok(a.p_token); return snowing() ? snow.filter(x => x.kind === 'foto').map(x => ({ id: x.id, photo: x.photo, mine: x.player === me.id })) : []; },
+    pes_admin_thaw: () => thaw('admin'),
     pes_putada: a => doPutada(byTok(a.p_token), a.p_kind, a.p_figure, a.p_text),
     pes_rescue: a => { const me = byTok(a.p_token); const at = [...attacks].reverse().find(x => x.target === me.id && x.kind === 'bloqueig' && x.status === 'active') || fail('NO_PERMIS'); at.photo = a.p_photo; at.photoAt = at.ph0 = Date.now(); at.lastBot = 0; votes = votes.filter(v => v.attack !== at.id); say(`${fig(me.figure).name} ha enviat la foto del repte. Voteu si l’allibereu!`, at.id); },
     pes_vote: a => doVote(byTok(a.p_token), a.p_attack, a.p_yes),
@@ -225,7 +244,7 @@ export function createSim() {
     pes_ally_propose: a => { const me = byTok(a.p_token); if (g.status !== 'playing' || !g.features.aliats) fail('ENCARA_NO'); const o = byFig(a.p_figure) || fail('NO_PERMIS'); if (alliances.some(x => [x.a, x.b].includes(me.id) && [x.a, x.b].includes(o.id) && x.status !== 'declined')) fail('JA_EXISTEIX'); if (allyCount(me) >= MAX_ALLIES) fail('MASSA_ALIATS'); const al = { id: ++seq, a: me.id, b: o.id, status: 'pending' }; alliances.push(al);
       if (o.bot) later(3000, () => { if (al.status === 'pending') { al.status = 'accepted'; msgs.push({ al: al.id, from: o.id, at: new Date().toISOString(), body: 'Fet! Tu què en saps?' }); } }); },
     pes_ally_respond: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.b === me.id && x.status === 'pending') || fail('NO_PERMIS'); if (a.p_accept && allyCount(me) >= MAX_ALLIES) fail('MASSA_ALIATS'); al.status = a.p_accept ? 'accepted' : 'declined'; },
-    pes_ally_say: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.status === 'accepted') || fail('NO_PERMIS'); if (!String(a.p_body || '').trim()) fail('BUIT'); msgs.push({ al: al.id, from: me.id, at: new Date().toISOString(), body: a.p_body.trim().slice(0, 600) });
+    pes_ally_say: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.status === 'accepted') || fail('NO_PERMIS'); if (!String(a.p_body || '').trim()) fail('BUIT'); if (snowing()) fail('GLACAT'); msgs.push({ al: al.id, from: me.id, at: new Date().toISOString(), body: a.p_body.trim().slice(0, 600) });
       const other = byId(al.a === me.id ? al.b : al.a); if (other.bot) later(2500, () => msgs.push({ al: al.id, from: other.id, at: new Date().toISOString(), body: pick(['Interessant…', 'Jo diria que és en Dani.', 'Apuntat!', 'No et refiïs del Dimoni Bo.']) })); },
     pes_admin_contest_start: a => {
       if (g.status !== 'playing' || !(g.features.pregunta || g.features.ask)) fail('ENCARA_NO'); if (!String(a.p_text || '').trim()) fail('BUIT'); const c0 = curContest(); if (c0 && ['fotos', 'vota'].includes(c0.status)) fail('JA_HI_HA_CONCURS');
@@ -267,6 +286,7 @@ export function createSim() {
         players: (g.status === 'lobby' ? P : [...P].sort((x, y) => fig(x.figure).name.localeCompare(fig(y.figure).name))).map(p => ({ id: p.id, name: g.status === 'lobby' ? p.name : null, figure: g.status === 'lobby' ? null : p.figure, hasFigure: !!p.figure, picked: !!p.target, answered: answers.filter(a => a.player === p.id && launched.some(q => q.id === a.qdef)).length, asked: questions.filter(q => q.asker === p.id).length, askAnswered: questions.filter(q => q.asker === p.id && q.a).length, push: !!p.bot, credits: p.askCredits })),
         qdefs: [...qdefs].sort((a, b) => (a.launchedAt || Infinity) - (b.launchedAt || Infinity) || a.id - b.id).map(q => ({ id: q.id, kind: q.kind, q: q.q, opts: q.opts, launched: !!q.launchedAt, throne: q.throne, rescat: q.rescat || null, throneTaken: thrones.some(t => t.qdef === q.id), answers: answers.filter(a => a.qdef === q.id).length })),
         personal: [...questions].reverse().map(q => ({ id: q.id, figure: byId(q.asker).figure, q: q.q, a: q.a || null })),
+        nevada: snowState(null),
         contest: (() => { const c = curContest(); return c ? { id: c.id, text: c.text, status: c.status, photos: c.photos.length, votes: c.votes.length, winners: c.wins.map(w => byId(w).figure) } : null; })(),
         askReqs: askReqs.filter(r => r.status === 'pending').map(r => ({ id: r.id, figure: byId(r.player).figure })),
         orders: batch ? { batch, done: last.filter(o => o.done === true).length, fail: last.filter(o => o.done === false).length, total: last.length } : { batch: null, total: 0 } };
@@ -302,6 +322,7 @@ export function createSim() {
     pes_admin_story_tell: a => { if (g.status === 'revealed') fail('JA_ACABAT'); const s = story.find(x => x.id === a.p_id && !x.told) || fail('JA_EXPLICAT'); if (s.unlock && g.status !== 'playing') fail('ENCARA_NO'); s.told = Date.now(); say(s.text, null, 'historia');
       if (s.unlock === 'ask') { g.features.ask = true; P.forEach(p => { p.askCredits++; }); askReqs.filter(r => r.status === 'pending').forEach(r => { r.status = 'accepted'; }); botsAsk(); }
       else if (s.unlock === 'dempeus') g.features.dempeus = qdefs.filter(q => q.launchedAt).length;
+      else if (s.unlock === 'nevada') { snow = []; g.features.nevada = { id: Date.now(), until: new Date(Date.now() + DAY).toISOString() }; }
       else if (s.unlock) { const was = !!g.features[s.unlock]; g.features[s.unlock] = true; if (s.unlock === 'pregunta' && !was) botRequest(); } },
     pes_admin_notify: a => { if (g.status === 'revealed') fail('JA_ACABAT'); const m = a.p_msgs || []; if (!m.length) fail('BUIT'); if (m.some(x => !P.some(p => p.id === x.p))) fail('NO_PERMIS'); if (m.some(x => !String(x.b || '').trim())) fail('BUIT'); if (a.p_feed) say(String(a.p_feed).slice(0, 600)); return { queued: m.length, reach: 0 }; },
     pes_admin_ask_all: () => {
