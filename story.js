@@ -30,8 +30,6 @@ export const CANVIS = {
   tio: { fig: 'tio', pic: 'tio-desembussat', name: 'El Tió Desembussat' },
   peix: { fig: 'pescador', pic: 'pescador-sincer', name: 'El Pescador Sincer' },
 };
-// on va la barretina de cada dibuix: [esquerra %, dalt %, amplada %] (el Tió, el Pastor, el Músic i el del Porró ja en porten)
-export const BARRETINA = {'angel': [33.4, -6.4, 25.2], 'bou': [40.4, -4.1, 22.0], 'bugadera': [23.2, -9.2, 30.0], 'castanyera': [45.6, -9.2, 30.0], 'dimoni': [40.1, -9.2, 30.0], 'filadora': [32.1, -9.4, 30.0], 'forner': [20.1, -7.6, 27.5], 'gall': [51.4, -5.2, 30.0], 'gall-cantaire': [40.0, -10.7, 30.0], 'llenyataire': [41.5, -9.2, 30.0], 'melcior': [28.7, -6.9, 26.5], 'melcior-camell': [17.7, -2.2, 24.5], 'mula': [23.1, -9.7, 30.0], 'ous': [33.3, -1.7, 30.0], 'ovella': [34.0, -4.9, 30.0], 'pastora': [34.4, -9.2, 30.0], 'patge': [8.4, -9.2, 30.0], 'pescador': [18.6, -9.2, 30.0], 'pescador-sincer': [25.3, -7.7, 30.0]};
 let ACTIUS = {}; // figura → canvi, segons el que ja ha explicat el Caganer en aquesta partida
 export const setFeatures = (F = {}) => { ACTIUS = {}; for (const [k, c] of Object.entries(CANVIS)) if (F?.[k]) ACTIUS[c.fig] = c; };
 export const figPic = id => ACTIUS[id]?.pic || id;
@@ -85,7 +83,6 @@ export const UNLOCKS = {
   tio: { e: '🪵', l: 'El Tió caga (es diu el Tió Desembussat)' },
   peix: { e: '🐟', l: 'El Pescador ensenya el peix (es diu el Pescador Sincer)' },
   nevada: { e: '❄️', l: 'Fa una nevada: tot glaçat fins que es desglaci (24 h com a màxim)' },
-  barretina: { e: '🧣', l: 'Barretina per a totes les figures' },
 };
 export const HISTORIA = [
   { text: 'Cada Nadal m’amaguen darrere la cova, com si fes vergonya. Doncs s’ha acabat, collons: aquest any el pessebre el munto jo… i les figures sou vosaltres. Mua-ha-ha.' },
@@ -112,7 +109,6 @@ export const HISTORIA = [
   { text: 'Nit de Nadal. M’he colat a la Missa del Gall i, mentre tothom cantava, he sentit dues figures que es deien el nom fluixet. No diré quines. Però al pessebre algú ja sap més del que diu.' },
   { unlock: 'tio', text: 'PATAPAM! Després de tot el desembre fent força, el Tió ha cagat per fi: torrons, neules, una bufanda i un mitjó desaparellat. Des d’ara és el Tió Desembussat, i fa un somriure de pau que fa enveja. Jo, orgullós com un pare.' },
   { text: 'Misteri resolt! El camell era darrere el pont de suro, amb la panxa plena del meu paper de vàter. El lladre era ell. En Melcior ja hi torna a pujar i diu que arribaran a temps per al sopar. Els altres misteris del pessebre no seran tan fàcils.', unlock: 'camell' },
-  { unlock: 'barretina', text: 'Per les festes, barretina per a tothom! Me n’han sobrat de la meva col·lecció i les he repartit per tot el pessebre. Ara sí que sembla un pessebre com cal. Qui se la tregui, caca al cap.' },
   { unlock: 'ask', text: 'Queden pocs dies i fa pena veure-us tan perduts. Última finestreta: una pregunta de sí o no per a tothom. Penseu-la bé, que no n’hi haurà més.' },
   { text: 'Demà giro el pessebre a mitges: cadascú sabrà a qui regala. Qui no hagi endevinat res, que no ploriqui. I qui ho hagi endevinat, que calli fins al sopar.' },
 ];

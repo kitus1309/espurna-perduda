@@ -1,4 +1,4 @@
-import { FIGURES, fig, figl, figPic, setFeatures, BARRETINA, TUTORIAL, FEATURES, CAGANER_NO, HISTORIA, FINAL, RESCATS, CONCURSOS, ORDRES, PUTADES, WISH, AVISOS, UNLOCKS, QBANK } from './story.js';
+import { FIGURES, fig, figl, figPic, setFeatures, TUTORIAL, FEATURES, CAGANER_NO, HISTORIA, FINAL, RESCATS, CONCURSOS, ORDRES, PUTADES, WISH, AVISOS, UNLOCKS, QBANK } from './story.js';
 import { startRec, stopRec, recording, distort, play, photoDataUrl } from './audio.js';
 
 const SB = 'https://qzzgtmmvtqctpqhirqqv.supabase.co';
@@ -97,14 +97,12 @@ function jeu(f) {
     return i >= from && q?.kind === 'opcions' && q.opts.find(o => o.t === a.answer)?.pose === 'terra'; });
 }
 const pendingQs = () => playing() ? S.questions.filter(q => !S.myAnswers.includes(q.id)) : [];
-// la barretina, al cap de cada figura (posició calculada per a cada dibuix)
-const barret = pic => { const h = BARRETINA[pic]; return h ? `<span class="barret" style="left:${h[0]}%;top:${h[1]}%;width:${h[2]}%"><img src="fig/barretina.webp" alt=""></span>` : ''; };
 function figCard(f, o = {}) {
   const nv = neu(), balls = nv?.balls?.[f.figure] || 0;
   const st = stickers(f), terra = jeu(f), audios = nv ? 0 : f.answers.filter(a => a.answer === 'AUDIO').length;
   const tag = o.tag ? `<span class="ftag">${o.tag}</span>` : '';
   return `<${o.btn ? 'button' : 'div'} class="fcard ${o.cls || ''} ${f.blocked ? 'blk' : ''}" ${o.btn ? `data-act="${o.btn}" data-fig="${esc(f.figure)}"` : ''} ${o.disabled ? 'disabled' : ''}>
-    ${tag}<div class="fstage ${nv ? 'neu' : ''}">${img(f.figure, terra ? 'terra' : '')}${!terra && S.game.features?.barretina ? barret(figPic(f.figure)) : ''}
+    ${tag}<div class="fstage ${nv ? 'neu' : ''}">${img(f.figure, terra ? 'terra' : '')}
       ${nv ? (balls ? `<span class="bola" title="Boles de neu">❄️${balls > 1 ? '×' + balls : ''}</span>` : '') : st.map((s, i) => `<span class="stk s${i}" title="${esc(s.t)}">${s.e}</span>`).join('')}
       ${f.poop ? '<span class="poop">💩</span>' : ''}${f.blocked ? '<span class="lock">🔒</span>' : ''}${f.squirrel ? '<span class="sq">🐿️</span>' : ''}
       ${audios ? `<span class="mic">🎙️${audios > 1 ? audios : ''}</span>` : ''}</div>
@@ -600,7 +598,7 @@ function superCard() {
   const kv = (l, v) => `<li><span>${l}</span><span style="margin-left:auto"><b>${v}</b></span></li>`;
   const card = g => {
     const [e, l] = ST[g.status] || ['❔', g.status], open = supOpen === g.code, np = g.players.length;
-    const feats = Object.entries(g.features || {}).filter(([, v]) => v).map(([k]) => ({ pregunta: '❓ Finestreta', carta: '💌 Carta de desitjos', aliats: '🤝 Aliats', aposta: '🎯 Apostes', ask: '🎁 Pregunta regalada a tothom', camell: '🐪 El camell ha tornat', dempeus: '🧍 Tothom dempeus', gall: '🐓 Gall Cantaire', tio: '🪵 Tió Desembussat', peix: '🐟 Pescador Sincer', nevada: '❄️ Nevant', barretina: '🧣 Barretines' })[k] || esc(k));
+    const feats = Object.entries(g.features || {}).filter(([, v]) => v).map(([k]) => ({ pregunta: '❓ Finestreta', carta: '💌 Carta de desitjos', aliats: '🤝 Aliats', aposta: '🎯 Apostes', ask: '🎁 Pregunta regalada a tothom', camell: '🐪 El camell ha tornat', dempeus: '🧍 Tothom dempeus', gall: '🐓 Gall Cantaire', tio: '🪵 Tió Desembussat', peix: '🐟 Pescador Sincer', nevada: '❄️ Nevant' })[k] || esc(k));
     const att = g.attacks || {}, natt = Object.values(att).reduce((a, b) => a + b, 0), pa = g.personal.filter(q => q.a != null).length;
     const detail = !open ? '' : `
       <ul class="tasks" style="margin-top:10px">

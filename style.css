@@ -173,10 +173,6 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .cph span{display:block;padding:6px;font-size:13px;font-weight:800;background:#000a;color:#fff}
 .cph.on,.cph.win{border-color:var(--gold)}.cph[disabled]{cursor:default}.cph[disabled]:not(.win) img{opacity:.85}
 
-/* barretina al cap de les figures */
-.barret{position:absolute;z-index:2;pointer-events:none;transform:rotate(-6deg)}
-.barret img{display:block;width:100%;height:auto;filter:drop-shadow(0 2px 2px #0007)}
-
 /* nevada: figures glaçades, pistes tapades, boles de neu i neu que cau */
 .fstage.neu>img{filter:drop-shadow(0 6px 6px #0008) saturate(.45) brightness(1.12) hue-rotate(-10deg)}
 .fstage.neu::after{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:12px;
