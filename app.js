@@ -176,6 +176,7 @@ function render() {
   if (token && S && isIOS && !standalone && !SIM && !view) app.insertAdjacentHTML('afterbegin', `<div class="card k" style="--k:#3a86ff"><h3>📲 Passa a l’app</h3><p class="small">A l’iPhone només et poden arribar avisos des de l’app instal·lada.</p>
     <ol class="small steps"><li><button class="btn sm" data-act="copylink">Copia el meu enllaç</button></li><li>Toca <b>Compartir</b> → <b>Afegeix a la pantalla d’inici</b>.</li><li>Obre l’app, toca <b>«Ja hi jugo»</b> i enganxa l’enllaç.</li></ol></div>`);
   renderTabs(); renderSheet();
+  if (S?.game.status === 'revealed' && !W) loadWrapped();
 }
 
 function tutorial() {
@@ -474,9 +475,384 @@ function aliats() {
   ${live && full ? `<p class="small muted">Ja tens ${MAX_ALLIES} aliats (o propostes enviades). No en pots fer més.</p>` : ''}`;
 }
 function revealHTML() {
+  const list = W ? W.players.map(p => ({ figure: p.figure, name: p.name, santa: p.santa, guessed: p.guessed })) : S.reveal;
   return `${caganer('caganer-tron', `<b>Es gira el pessebre!</b> Mireu qui collons s’amagava darrere cada figura.<br><br>${esc(FINAL)}`, 'historia')}
-  <div class="grid">${S.reveal.map((r, i) => `<div class="fcard flip" style="animation-delay:${0.3 + i * 0.6}s"><div class="fstage">${img(r.figure)}</div><span class="fname">${esc(fig(r.figure).name)}</span><span class="who-is">${esc(r.name)}</span><span class="small muted">regal de ${esc(r.santa || '?')}${r.guessed ? ' · ho va endevinar!' : ''}</span></div>`).join('')}</div>
-`;
+  <button class="btn red wide w-btn" data-act="wrap-open" ${W ? '' : 'disabled'}>🎬 ${LS.get('wrapSeen') ? 'Torna a veure el Wrapped' : 'Mira el Wrapped del Caganer'}</button>
+  <h3 class="sub">Totes les figures</h3><p class="small muted" style="margin:0 0 6px">${W ? 'Toca una figura per veure totes les seves respostes.' : 'Carregant les respostes…'}</p>
+  <div class="grid">${list.map((r, i) => `<button class="fcard flip w-card" data-act="wfig" data-fig="${esc(r.figure)}" style="animation-delay:${0.2 + i * 0.15}s"><div class="fstage">${img(r.figure)}</div><span class="fname">${esc(fig(r.figure).name)}</span><span class="who-is">${esc(r.name)}</span><span class="small muted">regal de ${esc(r.santa || '?')}${r.guessed ? ' · ho va endevinar!' : ''}</span></button>`).join('')}</div>`;
+}
+
+// ---------- Wrapped del sopar ----------
+// Quan es gira el pessebre: un resum a pantalla completa, a l'estil del Wrapped de l'Spotify.
+// Les diapositives avancen soles (o tocant), i a sota de tot hi ha totes les figures amb totes les respostes.
+let W = null, wrapFail = false, wrapBusy = false, wrapS = null, wrapI = -1;
+async function loadWrapped() {
+  if (W || wrapBusy || wrapFail || S?.game.status !== 'revealed') return;
+  wrapBusy = true;
+  try { W = await api('pes_wrapped', { p_token: token }); } catch { wrapFail = true; } finally { wrapBusy = false; }
+  if (!W) return;
+  render();
+  if (!LS.get('wrapSeen')) openWrap(); // el primer cop surt sol
+}
+const andJoin = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' i ' + a.at(-1);
+const dur = s => s < 60 ? `${s} segons` : s < 3600 ? `${Math.round(s / 60)} minuts` : s < 86400 ? `${Math.round(s / 3600)} hores` : `${Math.round(s / 86400)} dies`;
+const sumO = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
+const best = (list, val) => { const v = list.map(val), m = Math.max(0, ...v); return m > 0 ? list.filter((_, i) => v[i] === m) : []; };
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+const PUT = { bloqueig: ['🔒', 'bloquejos'], caca: ['💩', 'caques al cap'], rumor: ['🗣️', 'rumors'], esquirol: ['🐿️', 'veus d’esquirol'], robar: ['🦹', 'preguntes robades'] };
+const BG = [['#c8323a', '#4a0b16'], ['#3a86ff', '#14213f'], ['#ffb347', '#e5488a'], ['#00a896', '#0b3d3a'], ['#9b5de5', '#2b0b4f'], ['#ff8c42', '#7d1a21'],
+  ['#2a9d4a', '#0b2a14'], ['#4fa8f0', '#1b3a6b'], ['#a1887f', '#2e1b14'], ['#e5488a', '#3a0b2a']];
+const strip = h => String(h || '').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ');
+// qui guanya un premi: la figura, que es gira i ensenya qui era
+const wWho = (ps, sub) => `<div class="w-who">${ps.slice(0, 4).map((p, i) => `<div class="w-fig" style="--d:${0.6 + i * 0.3}s"><div class="w-flip"><div class="w-face">${img(p.figure)}</div></div><b>${esc(fig(p.figure).name)}</b><span class="w-real" style="--d:${1.3 + i * 0.3}s">${esc(p.name)}</span></div>`).join('')}</div>${sub ? `<p class="w-sub up" style="--d:${1.6 + Math.min(ps.length, 4) * 0.3}s">${sub}</p>` : ''}`;
+const kick = t => `<p class="w-kick up">${t}</p>`;
+const aFig = f => { const l = figl(f); return l.startsWith('el ') ? 'Al ' + l.slice(3) : l.startsWith('l’') ? 'A l’' + l.slice(2) : 'A ' + l; };
+const letters = (t, d0 = 0.15) => { let i = 0; return t.split('\n').map(line => line.split(' ').map(w => `<span class="w-w">${[...w].map(c => `<span class="w-l" style="--d:${(d0 + i++ * 0.06).toFixed(2)}s">${esc(c)}</span>`).join('')}</span>`).join(' ')).join('<br>'); };
+
+// Cada diapositiva: el que es veu (html), quant dura (ms), els efectes (fx) i la imatge per compartir (card)
+function wrapSlides() {
+  const P = W.players, T = W.totals, Q = W.questions, out = [];
+  let bi = 0; const add = (html, ms = 7000, o = {}) => out.push({ bg: BG[bi++ % BG.length], html, ms, ...o });
+  const days = Math.max(1, Math.round((Date.now() - new Date(W.started)) / 864e5)), puts = sumO(T.attacks);
+  const award = (k, ps, sub, fx = 'confetti', q) => add(`${kick(k)}${wWho(ps, sub)}`, 0, { fx, guess: q ? { kick: k, q, ans: ps.map(p => p.figure) } : null, card: { kick: k, figs: ps, sub: strip(sub) } });
+
+  add(`${kick('El Pessebre dels Secrets')}<h1 class="w-big w-title">${letters('WRAPPED\nDEL CAGANER')}</h1><div class="w-cag">${img('caganer-riu')}</div>
+    <p class="w-sub up" style="--d:1.6s">${days} dies espiant-vos. Ho tinc tot apuntat. Seieu, que comença.</p>`, 7000,
+    { fx: '💩', card: { kick: 'El Pessebre dels Secrets', big: 'WRAPPED\nDEL CAGANER', pic: 'caganer-riu', sub: `${days} dies espiant-vos. Ho tinc tot apuntat.` } });
+
+  const nums = [[P.length, 'figures al pessebre'], [Q.length, 'preguntes del Caganer'], [T.answers, 'respostes'], [T.audios, 'àudios gravats'], [puts, 'putades'], [T.asked, 'preguntes de sí o no'], [T.msgs, 'missatges entre aliats'], [T.photos, 'fotos de concurs'], [T.chapters, 'capítols de la història']].filter(x => x[0]).slice(0, 8);
+  add(`${kick('Els números del Nadal')}<div class="w-nums">${nums.map(([v, l], i) => `<div class="up" style="--d:${0.3 + i * 0.22}s"><b data-n="${v}">0</b><span>${l}</span></div>`).join('')}</div>`, 8500,
+    { fx: '✨', snd: 'tick', card: { kick: 'Els números del Nadal', nums } });
+
+  // les preguntes d'opcions: la més unànime, la més repartida i qui va anar sol
+  const poll = q => { const got = P.map(p => [p, p.answers.find(a => a.qdef === q.id)]).filter(x => x[1]);
+    return { q, n: got.length, opts: q.opts.map(o => ({ ...o, ps: got.filter(x => x[1].answer === o.t).map(x => x[0]) })).filter(o => o.ps.length).sort((a, b) => b.ps.length - a.ps.length) }; };
+  const polls = Q.filter(q => q.kind === 'opcions').map(poll).filter(p => p.n >= 2), ratio = p => p.opts[0].ps.length / p.n;
+  const pc = (o, p) => Math.round(o.ps.length / p.n * 100);
+  const bars = p => `<h2 class="w-q up" style="--d:.2s">${esc(p.q.q)}</h2><div class="w-bars">${p.opts.map((o, i) =>
+    `<div class="w-bar up" style="--d:${0.5 + i * 0.3}s"><div class="w-fill" style="--w:${pc(o, p)}%;--d:${0.8 + i * 0.3}s"></div><span class="w-lab">${o.e || ''} ${esc(o.t)}</span><span class="w-pc">${pc(o, p)}%</span><div class="w-avs">${o.ps.map((x, j) => `<span style="--d:${1.4 + i * 0.3 + j * 0.08}s">${img(x.figure)}</span>`).join('')}</div></div>`).join('')}</div>`;
+  const pollCard = (k, p, sub) => ({ kick: k, title: p.q.q, bars: p.opts.map(o => ({ t: `${o.e || ''} ${o.t}`.trim(), pc: pc(o, p), figs: o.ps.map(x => x.figure) })), sub });
+  if (polls.length) {
+    const srt = [...polls].sort((a, b) => ratio(b) - ratio(a) || b.n - a.n), u = srt[0], d = srt.at(-1);
+    const us = ratio(u) === 1 ? 'Unanimitat total. Quina colla més previsible.' : `El ${Math.round(ratio(u) * 100)}% ho té claríssim. La resta, a la seva.`;
+    if (ratio(u) > 0.5) add(`${kick('🤝 Tots d’acord (o gairebé)')}${bars(u)}<p class="w-sub up" style="--d:2.4s">${us}</p>`, 0, { guess: { kick: '🤝 Tots d’acord (o gairebé)', q: `${u.q.q} Què va contestar la majoria?`, opts: u.q.opts, ans: u.opts.filter(o => o.ps.length === u.opts[0].ps.length).map(o => o.t) }, card: pollCard('🤝 Tots d’acord (o gairebé)', u, us) });
+    if (ratio(d) <= 0.5 && (d !== u || ratio(u) <= 0.5)) add(`${kick('⚔️ La pregunta que us va dividir')}${bars(d)}<p class="w-sub up" style="--d:2.4s">Aquí hi va haver guerra civil al pessebre.</p>`, 9500, { fx: '⚔️', card: pollCard('⚔️ La pregunta que us va dividir', d, 'Aquí hi va haver guerra civil al pessebre.') });
+    const lone = shuffle(polls).map(p => p.opts.length > 1 && p.opts.at(-1).ps.length === 1 && p.opts[0].ps.length >= 3 ? { p, o: p.opts.at(-1) } : null).find(Boolean);
+    if (lone) { const sub = `De ${lone.p.n} figures, només una va dir «${lone.o.t}». Personalitat o ganes de portar la contrària?`;
+      add(`${kick('🦄 Sol contra el món')}<h2 class="w-q up" style="--d:.2s">${esc(lone.p.q.q)}</h2>${wWho([lone.o.ps[0]], esc(sub))}`, 0, { fx: '🦄', guess: { kick: '🦄 Sol contra el món', q: `${lone.p.q.q} Només una figura va dir «${lone.o.t}». Qui?`, ans: [lone.o.ps[0].figure] }, card: { kick: '🦄 Sol contra el món', title: lone.p.q.q, figs: [lone.o.ps[0]], sub } }); }
+  }
+
+  // velocitat: la mediana del temps que triga a contestar
+  const med = p => { const v = p.answers.map(a => a.secs).filter(x => x != null && x >= 0).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
+  const sp = P.filter(p => p.answers.length >= Math.max(1, Math.ceil(Q.length / 2)) && med(p) != null).sort((a, b) => med(a) - med(b));
+  if (sp.length >= 2) {
+    award('⚡ El dit més ràpid del pessebre', [sp[0]], `Contestava en <b>${dur(med(sp[0]))}</b> de mitjana. Notificacions al màxim i zero vida social.`, '⚡', 'Qui contestava més ràpid les preguntes?');
+    award('🐢 La tortuga d’or', [sp.at(-1)], `Trigava <b>${dur(med(sp.at(-1)))}</b> a contestar. Segurament encara està llegint la primera pregunta.`, '🐢', 'Qui trigava més a contestar?');
+  }
+
+  const th = best(P, p => p.thrones);
+  if (th.length) award('👑 Rei del Tron', th, `${th.length > 1 ? 'Van seure' : 'Va seure'} al meu tron <b>${th[0].thrones} ${th[0].thrones > 1 ? 'vegades' : 'vegada'}</b>. Les meves putades, en mans sense escrúpols.`, '👑', 'Qui va seure més cops al tron del Caganer?');
+
+  if (puts) {
+    const kinds = Object.entries(T.attacks).sort((a, b) => b[1] - a[1]);
+    add(`${kick('😈 Les putades')}<div class="w-nums">${kinds.map(([k, v], i) => `<div class="up" style="--d:${0.3 + i * 0.25}s"><b><span class="w-e">${(PUT[k] || ['💥'])[0]}</span> <span data-n="${v}">0</span></b><span>${(PUT[k] || ['', k])[1]}</span></div>`).join('')}</div><p class="w-sub up" style="--d:2s">Aquest pessebre no és un lloc segur.</p>`, 8000,
+      { fx: '💩', snd: 'fart', card: { kick: '😈 Les putades', nums: kinds.map(([k, v]) => [v, `${(PUT[k] || ['💥'])[0]} ${(PUT[k] || ['', k])[1]}`]), sub: 'Aquest pessebre no és un lloc segur.' } });
+    const bad = best(P, p => sumO(p.made)), hit = best(P, p => sumO(p.got));
+    if (bad.length) award('🔥 El més cabró del pessebre', bad, `<b>${sumO(bad[0].made)} putades</b>${bad.length > 1 ? ' cadascú' : ''}. ${bad.length > 1 ? 'Us mereixeu' : 'Es mereix'} carbó per a tres Nadals.`, '😈', 'Qui va fer més putades?');
+    if (hit.length) award('🎯 La diana', hit, `${hit.length > 1 ? 'Van rebre' : 'Va rebre'} <b>${sumO(hit[0].got)} putades</b>. Algú ${hit.length > 1 ? 'us' : 'li'} té moltes ganes.`, '🎯', 'Qui va rebre més putades?');
+  }
+
+  const ch = best(P, p => p.msgs);
+  if (ch.length) award('💬 La xerraire oficial', ch, `<b>${ch[0].msgs} missatges</b> als aliats. Això no és investigar, és fer-la petar.`, '💬', 'Qui va escriure més missatges als aliats?');
+  const wins = best(P, p => p.wins);
+  if (wins.length) award('🏆 Campions dels concursos', wins, `${wins[0].wins} ${wins[0].wins > 1 ? 'concursos guanyats' : 'concurs guanyat'}. Fotògrafs de talent o vots comprats?`, '📸', 'Qui va guanyar els concursos de fotos?');
+
+  const ords = P.flatMap(p => p.orders.map(o => ({ p, o }))).filter(x => x.o.done != null);
+  if (ords.length) {
+    const ok = ords.filter(x => x.o.done).length, bad = [...new Set(ords.filter(x => !x.o.done).map(x => x.p))];
+    add(`${kick('🕵️ Ordres secretes')}<h1 class="w-big pop"><span data-n="${ok}">0</span><small> de ${ords.length}</small></h1><p class="w-sub up" style="--d:.8s">ordres complertes a les quedades.</p>
+      ${bad.length ? `<p class="w-sub up" style="--d:1.4s">💩 Caca al cap per a:</p><div class="w-avrow">${bad.map((p, i) => `<span class="up" style="--d:${1.7 + i * 0.15}s">${img(p.figure)}<b>${esc(p.name)}</b></span>`).join('')}</div>` : '<p class="w-sub up" style="--d:1.4s">Tothom va obeir. Fa por i tot.</p>'}`, 8500,
+      { fx: '🕵️', snd: bad.length ? 'fart' : 'fanfare', card: { kick: '🕵️ Ordres secretes', big: `${ok} de ${ords.length}`, sub: 'ordres complertes a les quedades.' + (bad.length ? ` Caca al cap per a: ${andJoin(bad.map(p => p.name))}.` : ' Tothom va obeir.'), figs: bad.slice(0, 4) } });
+  }
+
+  const det = P.filter(p => p.guessedMine);
+  if (det.length) award('🔍 Detectius de primera', det, `${det.length > 1 ? 'Van endevinar' : 'Va endevinar'} qui s’amagava darrere la seva figura. ${det.length === P.length ? 'Tots! Massa fàcil, aquest any.' : 'La resta, detectius de pa sucat amb oli.'}`, '🔍', 'Qui va endevinar a qui feia el regal?');
+
+  const asked = shuffle(P.flatMap(p => p.asked.filter(x => x.a).map(x => ({ p, ...x })))).slice(0, 3);
+  if (asked.length) add(`${kick('❓ Preguntes de sí o no')}<div class="w-asks">${asked.map((x, i) => `<div class="up" style="--d:${0.4 + i * 0.6}s">${img(x.p.figure)}<div><span>${esc(aFig(x.p.figure))}:</span><b>«${esc(x.q)}»</b><i style="--d:${0.9 + i * 0.6}s">${esc(x.a)}</i></div></div>`).join('')}</div>`, 9000,
+    { fx: '❓', card: { kick: '❓ Preguntes de sí o no', asks: asked.map(x => ({ f: x.p.figure, q: x.q, a: x.a })) } });
+
+  const au = P.flatMap(p => p.answers.filter(a => a.answer === 'AUDIO').map(a => ({ p, a })));
+  if (au.length) { const x = rnd(au), q = Q.find(q => q.id === x.a.qdef);
+    const play = `<button class="btn w-play" data-act="listen" data-fig="${esc(x.p.figure)}" data-q="${x.a.qdef}">▶ Escolta-ho</button>`;
+    add(`${kick('📻 Ràdio Caganer')}<h2 class="w-q up" style="--d:.2s">${esc(q?.q || '')}</h2>${wWho([x.p], 'Era aquesta veu! Torna-la a escoltar, ara que ja ho saps.')}${play}`, 0,
+      { fx: '🎙️', guess: { kick: '📻 Ràdio Caganer', q: 'De qui és aquesta veu?', pre: `<p class="w-sub up" style="--d:.3s">${esc(q?.q || '')}</p>${play}`, ans: [x.p.figure] } }); }
+
+  // la teva targeta, la que fa més ganes de penjar
+  const me = P.find(p => p.figure === S.me.figure);
+  if (me) {
+    const st = [[me.answers.length, 'respostes'], [me.thrones, 'cops al tron'], [sumO(me.made), 'putades fetes'], [sumO(me.got), 'putades rebudes'], [me.msgs, 'missatges'], [me.orders.filter(o => o.done).length, 'ordres complertes']].filter(x => x[0]).slice(0, 4);
+    const sub = `Em va fer el regal ${me.santa || '?'}${me.guessedMine ? ' · i vaig endevinar a qui regalava!' : ''}`;
+    add(`${kick('🌟 La teva targeta')}${wWho([me])}<div class="w-nums w-mine">${st.map(([v, l], i) => `<div class="up" style="--d:${1.8 + i * 0.2}s"><b data-n="${v}">0</b><span>${l}</span></div>`).join('')}</div><p class="w-sub up" style="--d:2.6s">${esc(sub)}</p>`, 11000,
+      { fx: 'confetti', snd: 'fanfare', card: { kick: 'El meu Wrapped del Caganer', figs: [me], nums: st, sub } });
+  }
+
+  add(`<div class="w-cag">${img('caganer-tron')}</div><h1 class="w-big w-title">${letters('I ara…\nqui era qui?', 0.3)}</h1><p class="w-sub up" style="--d:1.4s">Totes les figures, totes les respostes. Toqueu-ne una i a riure.</p>
+    <div class="w-end up" style="--d:1.8s"><button class="btn" data-act="wrap-end">Mira totes les figures</button><button class="btn ghost" data-act="wrap-all">📥 Desa totes les imatges</button><button class="btn ghost" data-act="wrap-open">↺ Torna-ho a veure</button></div>`, 0, { fx: 'confetti', snd: 'finale' });
+  return out;
+}
+// ---------- sons (sintetitzats amb l'àudio del navegador: res per descarregar) ----------
+// Una petita «orquestra»: caixa, bombo, plat, metalls, campanetes, cascavells, aplaudiments i un pet de caganer, amb eco de sala.
+let AC = null, OUT = null, REV = null;
+function actx() {
+  try {
+    if (!AC) {
+      AC = new (window.AudioContext || window.webkitAudioContext)();
+      const comp = AC.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(AC.destination);
+      OUT = AC.createGain(); OUT.gain.value = 0.9; OUT.connect(comp);
+      // eco de sala: una resposta d'impuls feta de soroll que s'apaga
+      REV = AC.createConvolver(); const n = AC.sampleRate * 1.6, ir = AC.createBuffer(2, n, AC.sampleRate);
+      for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); }
+      REV.buffer = ir; const wet = AC.createGain(); wet.gain.value = 0.22; REV.connect(wet).connect(comp);
+    }
+    if (AC.state === 'suspended') AC.resume();
+    return AC;
+  } catch { return null; }
+}
+const T = d => AC.currentTime + d;
+function bus(g, rev = true) { g.connect(OUT); if (rev) g.connect(REV); return g; }
+function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); }
+let NOISE = null;
+const noiseBuf = () => { if (!NOISE) { NOISE = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const d = NOISE.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return NOISE; };
+function noise(t, d, v, type, freq, q = 1, rev = true) {
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = noiseBuf();
+  f.type = type; f.frequency.value = freq; f.Q.value = q; env(g, t, 0.003, v, d); s.connect(f).connect(g); bus(g, rev); s.start(t, Math.random() * 0.15); s.stop(t + d + 0.05); return f;
+}
+function osc(type, f0, t, d, v, f1, rev = true) {
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + d);
+  env(g, t, 0.005, v, d); o.connect(g); bus(g, rev); o.start(t); o.stop(t + d + 0.05); return o;
+}
+const snare = (t, v) => { noise(t, 0.12, v, 'highpass', 1400, 0.7); osc('triangle', 220, t, 0.07, v * 0.5, 140); };
+const bassDrum = (t, v = 0.9) => osc('sine', 150, t, 0.45, v, 38, false);
+const crash = (t, v = 0.35) => { noise(t, 1.8, v, 'highpass', 5000, 0.5); noise(t, 0.9, v * 0.6, 'bandpass', 8000, 1.5); };
+function bell(f, t, v = 0.12, d = 1.4) { [[1, 1], [2.76, 0.4], [5.4, 0.2], [8.9, 0.08]].forEach(([m, a]) => osc('sine', f * m, t, d / m ** 0.3, v * a)); }
+function brass(f, t, d, v = 0.13) {
+  const g = AC.createGain(), lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 2;
+  lp.frequency.setValueAtTime(500, t); lp.frequency.exponentialRampToValueAtTime(3200, t + 0.06); lp.frequency.exponentialRampToValueAtTime(1600, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.03); g.gain.setValueAtTime(v * 0.8, t + d * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.15);
+  const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = 5.5; lg.gain.value = f * 0.006; lfo.connect(lg);
+  [-6, 0, 7].forEach(det => { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det; lg.connect(o.frequency); o.connect(lp); o.start(t); o.stop(t + d + 0.2); });
+  lfo.start(t + 0.15); lfo.stop(t + d + 0.2); lp.connect(g); bus(g);
+}
+function applause(t, d = 2.2, v = 0.5) { for (let i = 0; i < 160; i++) { const x = t + Math.random() * d, k = 1 - (x - t) / d; noise(x, 0.03, v * (0.3 + Math.random() * 0.7) * Math.max(0.15, k), 'bandpass', 1200 + Math.random() * 2400, 1.2); } }
+function sleigh(t, d = 1.2, v = 0.18) { for (let x = 0; x < d; x += 0.11) { noise(t + x, 0.08, v * (1 - x / d * 0.6), 'highpass', 7000, 2); bell(2600 + Math.random() * 600, t + x + 0.02, 0.025, 0.25); } }
+const SFX = {
+  // obrir: cascavells i una melodieta de glockenspiel
+  intro() { const t = T(0.05); sleigh(t, 1.6); [784, 988, 1175, 1568, 1319, 1568, 2093].forEach((f, i) => bell(f, t + 0.15 + i * 0.14, 0.11)); },
+  // passar de diapositiva: un cop d'aire
+  swoosh() { const t = T(0), f = noise(t, 0.35, 0.28, 'bandpass', 400, 2, false); f.frequency.exponentialRampToValueAtTime(3500, t + 0.3); },
+  // apostar: un «blup» de bombolla
+  pop() { const t = T(0); osc('sine', 420, t, 0.12, 0.25, 1100); osc('sine', 1400, t + 0.06, 0.08, 0.08); },
+  // els números que compten: tic-tac
+  tick(n = 10) { const t = T(0.6); for (let i = 0; i < n; i++) osc('square', 1800 + i * 40, t + i * 0.12 * (1 + i * 0.04), 0.03, 0.04, null, false); },
+  // redoble: caixa accelerant i pujant, i bombo + plat al final (2,1 s)
+  roll() { const t = T(0); let x = 0; for (let i = 0; x < 1.95; i++) { const k = x / 1.95; snare(t + x, 0.12 + k * 0.35); x += 0.075 - k * 0.045; } bassDrum(t + 2.02); crash(t + 2.02); },
+  // encert: fanfara de trompetes, campanetes i aplaudiments
+  tada() { const t = T(0.05); [[392, 0, 0.12], [392, 0.13, 0.12], [392, 0.26, 0.12], [523, 0.4, 0.75]].forEach(([f, x, d]) => brass(f, t + x, d));
+    brass(659, t + 0.4, 0.75, 0.09); brass(784, t + 0.4, 0.75, 0.08); [1568, 2093, 2637].forEach((f, i) => bell(f, t + 0.42 + i * 0.08, 0.06)); applause(t + 0.3, 2.4, 0.45); },
+  // sense aposta: una fanfara més curta
+  fanfare() { const t = T(0.05); brass(523, t, 0.14); brass(659, t + 0.15, 0.14); brass(784, t + 0.3, 0.6); bell(2093, t + 0.32, 0.06); applause(t + 0.25, 1.6, 0.3); },
+  // error: trombó trist, «uaa uaa uaa uaaaaa»
+  fail() { const t = T(0.05); [[466, 0, 0.42], [440, 0.45, 0.42], [415, 0.9, 0.42], [392, 1.35, 1.3]].forEach(([f, x, d], i) => {
+    const o = AC.createOscillator(), g = AC.createGain(), lp = AC.createBiquadFilter(); o.type = 'sawtooth'; lp.type = 'lowpass'; lp.Q.value = 6;
+    o.frequency.setValueAtTime(f * 1.03, t + x); o.frequency.exponentialRampToValueAtTime(f * (i === 3 ? 0.94 : 0.98), t + x + d);
+    lp.frequency.setValueAtTime(350, t + x); lp.frequency.exponentialRampToValueAtTime(1400, t + x + 0.12); lp.frequency.exponentialRampToValueAtTime(400, t + x + d);
+    if (i === 3) { const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = 6; lg.gain.value = 12; l.connect(lg).connect(o.frequency); l.start(t + x + 0.3); l.stop(t + x + d); }
+    env(g, t + x, 0.04, 0.16, d); o.connect(lp).connect(g); bus(g); o.start(t + x); o.stop(t + x + d + 0.05); }); },
+  // pet de caganer (per a les putades)
+  fart() { const t = T(0.25), o = AC.createOscillator(), g = AC.createGain(), lp = AC.createBiquadFilter(), w = AC.createOscillator(), wg = AC.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t); o.frequency.linearRampToValueAtTime(70, t + 0.7); w.type = 'square'; w.frequency.setValueAtTime(28, t); w.frequency.linearRampToValueAtTime(14, t + 0.7); wg.gain.value = 30;
+    w.connect(wg).connect(o.frequency); lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 5; env(g, t, 0.02, 0.5, 0.75); o.connect(lp).connect(g); bus(g, false);
+    noise(t, 0.7, 0.12, 'lowpass', 300, 1, false); o.start(t); w.start(t); o.stop(t + 0.8); w.stop(t + 0.8); },
+  // final: gran fanfara
+  finale() { const t = T(0.1); bassDrum(t); crash(t); [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.36]].forEach(([f, x]) => brass(f, t + x, 0.9 - x, 0.1)); sleigh(t + 0.4, 1.8); applause(t + 0.2, 3, 0.55); },
+};
+const sfx = (k, ...a) => { if (!LS.get('wrapMute') && actx()) try { SFX[k](...a); } catch {} };
+
+// Al ritme del grup: no avança sol. Abans de cada premi, «Endevina-ho!»: aposteu, redoble i es gira la carta.
+let wrapPhase = 'reveal', wrapPick = null, wrapRolling = false, wrapDone = new Set();
+const wrapGuess = () => wrapS?.[wrapI]?.guess && wrapPhase === 'guess';
+function openWrap() { if (!W) return; actx(); LS.set('wrapSeen', true); wrapS = wrapSlides(); wrapDone = new Set(); sheet = null; renderSheet(); wrapTo(0); sfx('intro'); render(); }
+function closeWrap() { wrapI = -1; renderWrap(); render(); }
+function wrapTo(i) { wrapI = i; wrapPick = null; wrapPhase = wrapS[i]?.guess && !wrapDone.has(i) ? 'guess' : 'reveal'; if (wrapPhase === 'reveal') wrapDone.add(i); renderWrap(); sfx('swoosh'); if (wrapPhase === 'reveal' && wrapS[i].snd) sfx(wrapS[i].snd); }
+function wrapGo(d) {
+  if (wrapI < 0 || wrapRolling) return;
+  if (d > 0 && wrapGuess()) return wrapReveal();
+  const i = wrapI + d; if (i < 0) return; if (i >= wrapS.length) return closeWrap(); wrapTo(i);
+}
+function wrapReveal() {
+  if (wrapRolling) return; wrapRolling = true;
+  const el = $('#wrap'); el?.classList.add('rolling'); sfx('roll');
+  setTimeout(() => {
+    wrapRolling = false; wrapPhase = 'reveal'; wrapDone.add(wrapI); renderWrap();
+    const g = wrapS[wrapI].guess; sfx(wrapPick == null ? 'fanfare' : g.ans.includes(wrapPick) ? 'tada' : 'fail');
+    if (navigator.vibrate) navigator.vibrate(wrapPick == null || g.ans.includes(wrapPick) ? [30, 40, 60] : 200);
+  }, 2100);
+}
+// efectes: confeti als premis, o una pluja de l'emoji de la diapositiva
+function wrapFx(fx) {
+  if (!fx || matchMedia('(prefers-reduced-motion: reduce)').matches) return '';
+  if (fx === 'confetti') { const C = ['#ffc861', '#ff4d5a', '#fff', '#7cc6ff', '#2a9d4a', '#e5488a'];
+    return Array.from({ length: 70 }, (_, i) => `<i class="w-conf" style="--x:${Math.random() * 100}%;--dx:${(Math.random() - 0.5) * 160}px;--r:${Math.random() * 900 - 450}deg;--c:${C[i % C.length]};--t:${2.2 + Math.random() * 2}s;--d:${0.4 + Math.random() * 1.2}s;--w:${6 + Math.random() * 8}px"></i>`).join(''); }
+  return Array.from({ length: 16 }, () => `<i class="w-rain" style="--x:${Math.random() * 100}%;--t:${5 + Math.random() * 5}s;--d:${-Math.random() * 8}s;--s:${18 + Math.random() * 26}px">${fx}</i>`).join('');
+}
+// la pantalla d'apostes: la pregunta, totes les figures (o les opcions) i la carta tapada
+function guessHTML(g) {
+  const list = g.opts ? `<div class="w-opts">${g.opts.map((o, i) => `<button class="w-opt up ${wrapPick === o.t ? 'on' : ''}" style="--d:${0.5 + i * 0.12}s" data-act="wrap-pick" data-v="${esc(o.t)}">${o.e || ''} ${esc(o.t)}</button>`).join('')}</div>`
+    : `<div class="w-picks">${W.players.map((p, i) => `<button class="w-pick up ${wrapPick === p.figure ? 'on' : ''}" style="--d:${0.5 + i * 0.07}s" data-act="wrap-pick" data-v="${esc(p.figure)}">${img(p.figure)}<span>${esc(fig(p.figure).name)}</span></button>`).join('')}</div>`;
+  return `<p class="w-kick up">🎲 Endevina-ho!</p><h2 class="w-q up" style="--d:.15s">${esc(g.q)}</h2>${g.pre || ''}${list}
+    <div class="w-card-back up" style="--d:${g.opts ? 1 : 1.2}s">${img('caganer')}</div>
+    <p class="w-hint up" style="--d:1.4s">Discutiu-ho en veu alta i toqueu la vostra aposta.<br>O toqueu la pantalla per girar la carta.</p>`;
+}
+function renderWrap() {
+  let el = $('#wrap');
+  if (wrapI < 0 || !wrapS) { el?.remove(); document.body.classList.remove('wrapping'); return; }
+  if (!el) {
+    el = document.createElement('div'); el.id = 'wrap'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Wrapped del Caganer'); document.body.appendChild(el);
+    // un toc a la dreta avança (o gira la carta); a l'esquerra torna enrere
+    el.addEventListener('click', e => { if (e.target.closest('button, .w-prev')) return; wrapGo(e.clientX < innerWidth / 3 ? -1 : 1); });
+  }
+  document.body.classList.add('wrapping');
+  const s = wrapS[wrapI], [c1, c2] = s.bg, guess = wrapGuess(), g = s.guess;
+  el.classList.remove('rolling');
+  el.style.setProperty('--c1', guess ? '#1b1036' : c1); el.style.setProperty('--c2', guess ? '#0b1328' : c2);
+  const verdict = !guess && g && wrapPick != null ? (g.ans.includes(wrapPick) ? '<div class="w-verdict ok">✅ L’heu clavat!</div>' : '<div class="w-verdict ko">❌ Ni de conya!</div>') : '';
+  el.innerHTML = `<div class="w-bg"></div><div class="w-blob a"></div><div class="w-blob b"></div><div class="w-snow" aria-hidden="true"></div><div class="w-fx" aria-hidden="true">${guess ? wrapFx('❓') : wrapFx(s.fx)}</div>
+    <div class="w-prog">${wrapS.map((x, i) => `<i class="${i < wrapI ? 'done' : i === wrapI ? 'on' : ''}"></i>`).join('')}</div>
+    <button class="w-mute" data-act="wrap-mute" aria-label="${LS.get('wrapMute') ? 'Activa el so' : 'Treu el so'}">${LS.get('wrapMute') ? '🔇' : '🔊'}</button>
+    <button class="w-x" data-act="wrap-close" aria-label="Tanca">✕</button>
+    <div class="w-slide e${wrapI % 3}"><div class="w-fit">${guess ? guessHTML(g) : s.html}</div></div>
+    <div class="w-foot">${verdict}${!guess && s.card ? `<button class="w-share" data-act="wrap-share" data-i="${wrapI}">📸 Desa la imatge</button>` : ''}${wrapI < wrapS.length - 1 ? `<span class="w-next">${guess ? 'Toca per girar la carta' : 'Toca per continuar'} ›</span>` : ''}</div>`;
+  fitWrap(); document.fonts?.ready.then(fitWrap); setTimeout(fitWrap, 400);
+  // els números compten des de zero i fan un bot en arribar
+  el.querySelectorAll('[data-n]').forEach(b => { const to = +b.dataset.n, t1 = performance.now() + 600, ms = 1300;
+    const step = now => { const k = Math.min(1, Math.max(0, (now - t1) / ms)); b.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1 && b.isConnected) requestAnimationFrame(step); else if (k >= 1) b.classList.add('w-beat'); };
+    requestAnimationFrame(step); });
+}
+// Que hi càpiga tot, sense scroll: si no hi cap, la diapositiva s'encongeix (i s'eixampla perquè el text ocupi menys línies)
+function fitWrap() {
+  const sl = $('#wrap .w-slide'), f = sl?.querySelector('.w-fit'); if (!f) return;
+  const fits = k => { f.style.width = `${100 / k}%`; return f.offsetHeight * k <= sl.clientHeight; };
+  f.style.transform = ''; let k = 1;
+  if (!fits(1)) { let lo = 0.3, hi = 1; for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; } k = lo; fits(k); }
+  f.style.transform = k < 1 ? `scale(${k})` : '';
+}
+addEventListener('resize', () => { if (wrapI >= 0) fitWrap(); });
+addEventListener('keydown', e => { if (wrapI < 0) return; if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); wrapGo(1); } else if (e.key === 'ArrowLeft') wrapGo(-1); else if (e.key === 'Escape') closeWrap(); });
+
+// ---------- imatges per penjar (format història d'Instagram, 1080×1920) ----------
+const imgCache = {};
+const loadImg = src => imgCache[src] ||= new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+function wrapLines(ctx, text, maxW) {
+  const out = [];
+  String(text).split('\n').forEach(par => { let line = '';
+    par.split(' ').forEach(w => { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; });
+    out.push(line); });
+  return out;
+}
+async function drawCard(slide) {
+  const c = slide.card, [c1, c2] = slide.bg, Wd = 1080, Ht = 1920, cv = document.createElement('canvas'); cv.width = Wd; cv.height = Ht;
+  const x = cv.getContext('2d');
+  await Promise.all(['800 80px Grandstander', '800 40px Nunito', '700 40px Nunito'].map(f => document.fonts?.load(f).catch(() => {})));
+  const g = x.createLinearGradient(0, 0, Wd * 0.6, Ht); g.addColorStop(0, c1); g.addColorStop(1, c2); x.fillStyle = g; x.fillRect(0, 0, Wd, Ht);
+  // taques de llum i neu
+  [[200, 300, 520, '#ffffff22'], [900, 1500, 620, '#00000026']].forEach(([cx, cy, r, col]) => { const rg = x.createRadialGradient(cx, cy, 0, cx, cy, r); rg.addColorStop(0, col); rg.addColorStop(1, '#0000'); x.fillStyle = rg; x.fillRect(0, 0, Wd, Ht); });
+  x.fillStyle = '#ffffff55'; for (let i = 0; i < 90; i++) { x.beginPath(); x.arc(Math.random() * Wd, Math.random() * Ht, Math.random() * 4 + 1, 0, 7); x.fill(); }
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.shadowColor = '#0000'; 
+  const text = (t, font, col, y, maxW = 900, lh = 1.15, shadow) => { x.font = font; x.fillStyle = col; const size = parseInt(font.match(/(\d+)px/)[1]);
+    if (shadow) { x.shadowColor = '#0005'; x.shadowOffsetY = 8; } const L = wrapLines(x, t, maxW); L.forEach((l, i) => x.fillText(l, Wd / 2, y + i * size * lh)); x.shadowColor = '#0000'; x.shadowOffsetY = 0; return y + L.length * size * lh; };
+  // capçalera
+  x.font = '800 34px Nunito'; x.fillStyle = '#ffffffcc'; x.fillText('W R A P P E D   D E L   C A G A N E R', Wd / 2, 130);
+  x.fillStyle = '#ffffff55'; x.fillRect(Wd / 2 - 60, 160, 120, 6);
+  // el contingut es dibuixa en una columna i després es centra a l'alçada
+  const ops = []; let h = 0; const push = (hgt, fn) => { ops.push([h, fn]); h += hgt; };
+  const measure = (t, font, maxW = 900, lh = 1.15) => { x.font = font; return wrapLines(x, t, maxW).length * parseInt(font.match(/(\d+)px/)[1]) * lh; };
+  if (c.kick) { const f = '800 46px Nunito'; push(measure(c.kick.toUpperCase(), f) + 30, y => text(c.kick.toUpperCase(), f, '#fff', y + 46)); }
+  if (c.pic) { const im = await loadImg(`fig/${figPic(c.pic)}.webp`); push(470, y => im && x.drawImage(im, Wd / 2 - 230, y, 460, 460)); }
+  if (c.big) { const f = `800 ${c.big.length > 14 ? 118 : 150}px Grandstander`; push(measure(c.big, f, 980, 1) + 40, y => text(c.big, f, '#fff', y + parseInt(f.match(/(\d+)px/)[1]) * 0.85, 980, 1, true)); }
+  if (c.title) { const f = '800 64px Grandstander'; push(measure(c.title, f) + 40, y => text(c.title, f, '#fff', y + 60)); }
+  if (c.figs?.length) { const n = Math.min(4, c.figs.length), size = n === 1 ? (c.nums ? 420 : 520) : n === 2 ? 400 : 300, ims = await Promise.all(c.figs.slice(0, n).map(p => loadImg(`fig/${figPic(p.figure)}.webp`)));
+    const cols = n > 2 ? 2 : n, rows = Math.ceil(n / cols), cellH = size + (n === 1 ? 190 : 150);
+    push(rows * cellH + 10, y => c.figs.slice(0, n).forEach((p, i) => { const r = Math.floor(i / cols), k = i % cols, inRow = Math.min(cols, n - r * cols), cx = Wd / 2 + (k - (inRow - 1) / 2) * (size + 40), top = y + r * cellH;
+      const rg = x.createRadialGradient(cx, top + size * 0.6, 0, cx, top + size * 0.6, size * 0.55); rg.addColorStop(0, '#ffffff55'); rg.addColorStop(1, '#fff0'); x.fillStyle = rg; x.fillRect(cx - size, top, size * 2, size * 1.2);
+      if (ims[i]) x.drawImage(ims[i], cx - size / 2, top, size, size);
+      x.font = `800 ${n === 1 ? 42 : 32}px Nunito`; x.fillStyle = '#ffffffcc'; x.fillText(fig(p.figure).name, cx, top + size + (n === 1 ? 50 : 40));
+      x.font = `800 ${n === 1 ? 110 : 68}px Grandstander`; x.fillStyle = '#ffc861'; x.shadowColor = '#0005'; x.shadowOffsetY = 6; x.fillText(p.name, cx, top + size + (n === 1 ? 160 : 112)); x.shadowColor = '#0000'; x.shadowOffsetY = 0; })); }
+  if (c.nums?.length) { const cols = 2, rows = Math.ceil(c.nums.length / cols), cw = 440, ch = 210;
+    push(rows * (ch + 24) + 20, y => c.nums.forEach(([v, l], i) => { const r = Math.floor(i / cols), k = i % cols, inRow = Math.min(cols, c.nums.length - r * cols), cx = Wd / 2 + (k - (inRow - 1) / 2) * (cw + 24), top = y + r * (ch + 24);
+      x.fillStyle = '#ffffff26'; x.beginPath(); x.roundRect(cx - cw / 2, top, cw, ch, 36); x.fill();
+      x.font = '800 96px Grandstander'; x.fillStyle = '#fff'; x.fillText(String(v), cx, top + 110); x.font = '700 34px Nunito'; x.fillStyle = '#ffffffdd'; wrapLines(x, l, cw - 40).slice(0, 2).forEach((s, j) => x.fillText(s, cx, top + 160 + j * 36)); })); }
+  if (c.bars?.length) { const bw = 920, bh = 150, list = c.bars.slice(0, 5), ims = await Promise.all(list.map(b => Promise.all(b.figs.slice(0, 12).map(f => loadImg(`fig/${figPic(f)}.webp`)))));
+    push(list.length * (bh + 20) + 10, y => list.forEach((b, i) => { const top = y + i * (bh + 20), left = (Wd - bw) / 2;
+      x.fillStyle = '#00000038'; x.beginPath(); x.roundRect(left, top, bw, bh, 30); x.fill();
+      x.save(); x.beginPath(); x.roundRect(left, top, bw, bh, 30); x.clip(); x.fillStyle = '#ffffff40'; x.fillRect(left, top, bw * b.pc / 100, bh); x.restore();
+      x.textAlign = 'left'; x.font = '800 40px Nunito'; x.fillStyle = '#fff'; x.fillText(wrapLines(x, b.t, bw - 200)[0], left + 28, top + 58);
+      ims[i].forEach((im, j) => im && x.drawImage(im, left + 24 + j * 52, top + 80, 54, 54));
+      x.textAlign = 'right'; x.font = '800 64px Grandstander'; x.fillText(b.pc + '%', left + bw - 28, top + 96); x.textAlign = 'center'; })); }
+  if (c.asks?.length) { const ims = await Promise.all(c.asks.map(a => loadImg(`fig/${figPic(a.f)}.webp`)));
+    push(c.asks.length * 250, y => c.asks.forEach((a, i) => { const top = y + i * 250, left = 80;
+      x.fillStyle = '#ffffff26'; x.beginPath(); x.roundRect(left, top, 920, 220, 36); x.fill(); if (ims[i]) x.drawImage(ims[i], left + 20, top + 30, 160, 160);
+      x.textAlign = 'left'; x.font = '700 30px Nunito'; x.fillStyle = '#ffffffbb'; x.fillText(aFig(a.f) + ':', left + 210, top + 60);
+      x.font = '800 40px Nunito'; x.fillStyle = '#fff'; wrapLines(x, `«${a.q}»`, 680).slice(0, 2).forEach((l, j) => x.fillText(l, left + 210, top + 110 + j * 46));
+      x.font = '800 40px Grandstander'; const aw = x.measureText(a.a).width + 50; x.fillStyle = '#ffc861'; x.beginPath(); x.roundRect(left + 210, top + 150 - 10, aw, 60, 30); x.fill(); x.fillStyle = '#2a2140'; x.fillText(a.a, left + 235, top + 185); x.textAlign = 'center'; })); }
+  if (c.sub) { const f = '700 46px Nunito'; push(measure(c.sub, f, 900, 1.3) + 20, y => text(c.sub, f, '#fff', y + 46, 900, 1.3)); }
+  const y0 = Math.max(230, (Ht - h) / 2 - 40); for (const [dy, fn] of ops) fn(y0 + dy);
+  // peu: el Caganer i la marca
+  const cag = await loadImg('fig/caganer.webp'); if (cag) x.drawImage(cag, Wd / 2 - 75, Ht - 300, 150, 150);
+  x.font = '800 40px Grandstander'; x.fillStyle = '#ffc861'; x.fillText('El Pessebre dels Secrets', Wd / 2, Ht - 105);
+  x.font = '700 30px Nunito'; x.fillStyle = '#ffffffaa'; x.fillText(`Nadal ${new Date().getFullYear()}`, Wd / 2, Ht - 60);
+  return new Promise(r => cv.toBlob(r, 'image/png'));
+}
+const cardFile = async (s, i) => new File([await drawCard(s)], `wrapped-caganer-${String(i + 1).padStart(2, '0')}.png`, { type: 'image/png' });
+function download(file) { const u = URL.createObjectURL(file), a = document.createElement('a'); a.href = u; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
+async function shareFiles(files) {
+  if (SIM) return previewFiles(files);
+  try { if (!SIM && navigator.canShare?.({ files })) { await navigator.share({ files, title: 'El Wrapped del Caganer' }); return; } }
+  catch (e) { if (e.name === 'AbortError') return; }
+  for (const f of files) { download(f); await new Promise(r => setTimeout(r, 400)); }
+  toast(files.length > 1 ? `${files.length} imatges desades!` : 'Imatge desada! Ja la pots penjar a l’Insta.');
+}
+// a la simulació: ensenya com queden les imatges (dins del visor no es pot descarregar res)
+function previewFiles(files) {
+  const el = document.createElement('div'); el.className = 'w-prev';
+  el.innerHTML = `<div class="w-prev-in"><p><b>Així queda${files.length > 1 ? 'ran les imatges' : ' la imatge'}</b> (a l’app de veritat es desa o s’obre el menú de compartir per penjar-la a l’Insta)</p>${files.map(f => `<img src="${URL.createObjectURL(f)}" alt="Imatge del Wrapped">`).join('')}<button class="btn">Tanca</button></div>`;
+  $('#wrap')?.classList.add('paused'); // el Wrapped s'espera mentre mires la imatge
+  el.addEventListener('click', e => { if (e.target === el || e.target.closest('button')) { el.remove(); $('#wrap')?.classList.remove('paused'); } });
+  document.body.appendChild(el);
+}
+async function wrapShare(btn, which) {
+  const el = $('#wrap'), old = btn.textContent; el?.classList.add('paused'); btn.disabled = true; btn.textContent = '⏳ Preparant…';
+  try { const list = which === 'all' ? wrapS.map((s, i) => [s, i]).filter(([s]) => s.card) : [[wrapS[which], which]]; await shareFiles(await Promise.all(list.map(([s, i]) => cardFile(s, i)))); }
+  catch { toast('No s’ha pogut fer la imatge.'); }
+  finally { btn.disabled = false; btn.textContent = old; if (!$('.w-prev')) el?.classList.remove('paused'); }
+}
+
+// la fitxa d'una figura quan ja s'ha girat el pessebre: tot el que va contestar i fer
+function wFigSheet(p) {
+  const ans = W.questions.map(q => { const a = p.answers.find(x => x.qdef === q.id);
+    if (!a) return `<li><span class="q">${esc(q.q)}</span><span class="a wait">no va contestar</span></li>`;
+    const o = q.kind === 'opcions' && q.opts.find(o => o.t === a.answer);
+    return `<li><span class="q">${esc(q.q)}</span>${a.answer === 'AUDIO' ? `<span class="a"><button class="btn sm ghost" data-act="listen" data-fig="${esc(p.figure)}" data-q="${q.id}">▶ Escolta</button></span>` : `<span class="a">${o?.e || ''} ${esc(a.answer)}</span>`}</li>`; });
+  const st = [[p.thrones, '👑', 'cops al tron'], [sumO(p.made), '😈', 'putades fetes'], [sumO(p.got), '🎯', 'putades rebudes'], [p.msgs, '💬', 'missatges'], [p.allies, '🤝', 'aliats'], [p.wins, '🏆', 'concursos']].filter(x => x[0]);
+  const w = parseWish(p.wish);
+  return `<div class="w-head">${img(p.figure)}<div><span class="small muted">${esc(fig(p.figure).name)}</span><div class="who-is" style="font-size:30px;line-height:1.1">${esc(p.name)}</div>
+      <span class="small muted">Li va fer el regal: <b>${esc(p.santa || '?')}</b>${p.guessed ? ' · ho va endevinar!' : ''}</span></div></div>
+    ${st.length ? `<div class="w-stats">${st.map(([v, e, l]) => `<span><b>${e} ${v}</b>${l}</span>`).join('')}</div>` : ''}
+    <h3 class="sub">Les seves respostes</h3>${W.questions.length ? `<div class="notebook"><ul>${ans.join('')}</ul></div>` : '<p class="small muted">No hi va haver preguntes.</p>'}
+    ${p.asked.length ? `<h3 class="sub">Li van preguntar</h3><div class="card" style="margin-top:6px">${p.asked.map(x => `<div class="qa"><span>${esc(x.q)}</span><b>${esc(x.a || '—')}</b></div>`).join('')}</div>` : ''}
+    ${p.orders.length ? `<h3 class="sub">Ordres secretes</h3><div class="card" style="margin-top:6px">${p.orders.map(o => `<div class="qa"><span>${esc(o.text)}</span><b>${o.done === true ? '✅ Feta' : o.done === false ? '💩 No' : '🤷'}</b></div>`).join('')}</div>` : ''}
+    ${w && Object.values(w).some(v => v && v.length) ? `<h3 class="sub">La seva carta</h3><div class="card" style="margin-top:6px">${wishView(w)}</div>` : ''}`;
 }
 
 // Qui encara no té l'app amb avisos? (🔔 = té l'app instal·lada i els avisos activats)
@@ -565,7 +941,7 @@ function adminCard() {
 
 // Pestanya d'organitzador: preguntes, què hi ha obert, preguntes personals i ordres secretes
 function adminTab() {
-  if (S.game.status === 'revealed') return `<h2>Organitza</h2>${caganer('caganer-riu', '<b>Pessebre girat!</b> S’ha acabat el joc. Gràcies per fer de mestre de cerimònies, crack. Bon profit!')}`;
+  if (S.game.status === 'revealed') return `<h2>Organitza</h2>${caganer('caganer-riu', '<b>Pessebre girat!</b> S’ha acabat el joc. Gràcies per fer de mestre de cerimònies, crack. Bon profit!')}<button class="btn red wide w-btn" data-act="wrap-open" ${W ? '' : 'disabled'}>🎬 Posa el Wrapped del Caganer</button><p class="small muted">Connecta el mòbil a la tele i que el vegi tothom alhora.</p>`;
   const conf = S.game.status === 'confirmed', reqs = A.askReqs?.length || 0;
   const SECS = [['resum', '🏠', 'Avui'], ...(conf ? [] : [['preguntes', '❓', 'Preguntes'], ['historia', '📜', 'Història']]), ['avisos', '📣', 'Avisos'], ...(playing() ? [['mes', '🎛️', 'Més']] : []), ...(SUPER.includes(A.code) ? [['totes', '🌍', 'Totes']] : [])];
   if (!SECS.some(([k]) => k === asec)) asec = 'resum';
@@ -808,8 +1184,10 @@ function setupCard() {
 function renderSheet() {
   let el = $('#sheet');
   if (!sheet || !S) { el?.remove(); return; }
-  const f = S.figures.find(x => x.figure === sheet); if (!f) { sheet = null; el?.remove(); return; }
+  const wp = W && S.game.status === 'revealed' ? W.players.find(x => x.figure === sheet) : null;
+  const f = S.figures.find(x => x.figure === sheet); if (!f && !wp) { sheet = null; el?.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'sheet'; document.body.appendChild(el); }
+  if (wp) { el.innerHTML = `<div class="sheet-bg" data-act="close"></div><div class="sheet" role="dialog" aria-label="${esc(fig(wp.figure).name)}"><button class="x" data-act="close" aria-label="Tanca">✕</button>${wFigSheet(wp)}</div>`; return; }
   el.innerHTML = `<div class="sheet-bg" data-act="close"></div><div class="sheet" role="dialog" aria-label="${esc(fig(f.figure).name)}"><button class="x" data-act="close" aria-label="Tanca">✕</button>
     <div class="solo">${figCard(f, { tag: f.mine ? 'Tu' : f.figure === S.me.targetFigure ? 'La teva' : '' })}</div>${clueList(f)}</div>`;
 }
@@ -936,6 +1314,14 @@ document.addEventListener('click', async e => {
     case 'wish-edit': wishEdit = true; render(); break;
     case 'open': sheet = f; renderSheet(); break;
     case 'close': sheet = null; renderSheet(); break;
+    case 'wfig': if (W) { sheet = f; renderSheet(); } break;
+    case 'wrap-open': openWrap(); break;
+    case 'wrap-close': closeWrap(); break;
+    case 'wrap-share': wrapShare(t, +t.dataset.i); break;
+    case 'wrap-all': wrapShare(t, 'all'); break;
+    case 'wrap-pick': if (!wrapRolling && wrapGuess()) { wrapPick = t.dataset.v; sfx('pop'); $('#wrap').querySelectorAll('[data-act="wrap-pick"]').forEach(b => b.classList.toggle('on', b === t)); wrapReveal(); } break;
+    case 'wrap-mute': LS.set('wrapMute', !LS.get('wrapMute')); renderWrap(); break;
+    case 'wrap-end': closeWrap(); tab = 'pessebre'; render(); $('.grid')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); break;
     case 'adm-picking': if (arm('adm-picking')) act('pes_admin_picking', { p_admin: admin }, 'Ara tothom tria a cegues!'); break;
     case 'adm-next': act('pes_admin_next', { p_admin: admin }, 'Comença el joc!'); break;
     case 'adm-confirm': if (arm('adm-confirm')) act('pes_admin_confirm', { p_admin: admin }, 'Fet!'); break;

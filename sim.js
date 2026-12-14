@@ -121,7 +121,7 @@ export function createSim() {
   // el primer que respon una pregunta amb tron hi seu (però ningú no el guanya tres cops seguits)
   function doAnswer(me, qid, text) {
     const q = qdefs.find(x => x.id === qid);
-    answers.push({ player: me.id, qdef: qid, answer: text });
+    answers.push({ player: me.id, qdef: qid, answer: text, at: Date.now() });
     if (!q.throne || snowing() || thrones.some(t => t.qdef === qid) || thrones.slice(-2).filter(t => t.player === me.id).length >= 2) return false;
     thrones.push({ qdef: qid, player: me.id, used: false });
     say('Algú ja seu al Tron del Caganer… Tremoleu.');
@@ -220,6 +220,20 @@ export function createSim() {
 
   const H = {
     pes_state: a => state(byTok(a.p_token)),
+    // el Wrapped del sopar: tot el que ha passat, figura per figura (només amb el pessebre girat)
+    pes_wrapped: a => { byTok(a.p_token); if (g.status !== 'revealed') fail('ENCARA_NO');
+      const cnt = (l, k) => l.reduce((o, x) => (o[x[k]] = (o[x[k]] || 0) + 1, o), {}), qs = qdefs.filter(q => q.launchedAt).sort((x, y) => x.launchedAt - y.launchedAt || x.id - y.id);
+      return { started: new Date(Date.now() - 20 * DAY).toISOString(), questions: qs.map(q => ({ id: q.id, kind: q.kind, q: q.q, opts: q.opts })),
+        players: P.filter(p => p.figure).map(p => { const s = P.find(x => x.target === p.id);
+          return { id: p.id, figure: p.figure, name: p.name, wish: p.wish, santa: s?.name || null, guessed: !!s && s.guess === p.id, guessedMine: !!p.target && p.guess === p.target,
+            answers: qs.flatMap(q => answers.filter(x => x.player === p.id && x.qdef === q.id).map(x => ({ qdef: x.qdef, answer: /^(data|tts):/.test(x.answer) ? 'AUDIO' : x.answer, secs: Math.max(0, Math.round(((x.at || q.launchedAt) - q.launchedAt) / 1000)) }))),
+            asked: s ? questions.filter(q => q.asker === s.id).map(({ q, a }) => ({ q, a })) : [],
+            orders: orders.filter(o => o.player === p.id).sort((x, y) => x.batch - y.batch).map(o => ({ text: o.text, done: o.done ?? null })),
+            thrones: thrones.filter(t => t.player === p.id).length, made: cnt(attacks.filter(x => x.from === p.id), 'kind'), got: cnt(attacks.filter(x => x.target === p.id), 'kind'),
+            wins: contests.filter(c => c.wins.includes(p.id)).length, allies: alliances.filter(l => l.status === 'accepted' && [l.a, l.b].includes(p.id)).length,
+            msgs: msgs.filter(m => m.from === p.id).length, balls: 0 }; }),
+        totals: { answers: answers.length, audios: answers.filter(x => /^(data|tts):/.test(x.answer)).length, asked: questions.length, attacks: cnt(attacks, 'kind'), msgs: msgs.length,
+          photos: contests.reduce((n, c) => n + c.photos.length, 0), contests: contests.filter(c => c.status === 'fet').length, chapters: story.filter(s => s.told).length, feed: feed.length, votes: votes.length, nevades: 0 } }; },
     pes_audio: a => { const me = byTok(a.p_token), p = byFig(a.p_figure); if (!p || !(p.id === me.id || p.id === me.target || g.status === 'revealed' || allySees(me, p))) fail('NO_PERMIS'); return answers.find(x => x.player === p.id && x.qdef === a.p_qdef)?.answer || null; },
     pes_pick_own: a => { const me = byTok(a.p_token); if (g.status !== 'lobby') fail('JA_COMENCAT'); if (P.some(p => p.figure === a.p_figure && p.id !== me.id)) fail('FIGURA_AGAFADA'); me.figure = a.p_figure; },
     pes_pick_target: a => { const me = byTok(a.p_token); if (g.status !== 'picking') fail('ENCARA_NO'); if (me.target) fail('JA_TRIADA'); const t = byFig(a.p_figure) || fail('NO_PERMIS'); if (t.id === me.id) fail('LA_TEVA'); if (P.some(p => p.target === t.id)) fail('FIGURA_AGAFADA'); if (!safePick(me, t)) fail('BLOQUEJA_ALTRE'); me.target = t.id; },
@@ -370,7 +384,7 @@ export function createSim() {
     async api(fn, args) {
       await new Promise(r => setTimeout(r, 60)); if (!H[fn]) fail('NO_PERMIS');
       const out = H[fn](args || {});
-      if (!['pes_state', 'pes_audio', 'pes_admin_state', 'pes_contest_photos'].includes(fn)) setTimeout(changed, 0); // només avisa quan canvia alguna cosa
+      if (!['pes_state', 'pes_audio', 'pes_admin_state', 'pes_contest_photos', 'pes_wrapped'].includes(fn)) setTimeout(changed, 0); // només avisa quan canvia alguna cosa
       return out;
     },
     phase() { return g.status === 'lobby' ? 'Sala d’espera' : g.status === 'picking' ? 'Triant a cegues' : g.status === 'playing' ? 'En joc' : g.status === 'confirmed' ? 'Setmana de comprar regals' : 'Revelació'; },
@@ -392,6 +406,45 @@ export function createSim() {
     // per a la simulació: fa passar 24 hores a les votacions obertes
     skipDay() { const open = attacks.filter(a => a.kind === 'bloqueig' && a.status === 'active' && a.photo); open.forEach(a => { a.photoAt -= DAY; a.ph0 -= DAY; }); closeVotes(); changed(); return open.length; },
     secret(i) { const t = byId(P[i].target); return t ? `${fig(t.figure).name} = ${t.name}` : '—'; },
+    // per veure el Wrapped: munta d'un cop una partida sencera, ben plena, i gira el pessebre
+    demoWrapped() {
+      reset(); quiet = true; gentle = true;
+      const now = Date.now(), t0 = now - 21 * DAY, people = [...P];
+      people.forEach(p => { if (!p.figure) p.figure = p.prefer; });
+      const ring = [...people].sort(() => Math.random() - 0.5); ring.forEach((p, i) => { p.target = ring[(i + 1) % ring.length].id; });
+      const speed = { h0: 0.7, h1: 1.6, bCarla: 0.3, bDani: 1, bElna: 5, bFèlix: 9 }; // com de ràpid contesta cadascú
+      const qs = qdefs.filter(q => q.kind !== 'text').slice(0, 9);
+      qs.forEach((q, i) => { q.launchedAt = t0 + (i + 1) * 2 * DAY; });
+      const RADIO = { h0: 'Una vegada em vaig adormir dins d’un taxi i em vaig despertar a Girona', h1: 'Jo no he estat, eh! Jo no he estat!' };
+      qs.forEach(q => {
+        const order = [...people].sort((x, y) => (speed[x.id] || 1) * Math.random() - (speed[y.id] || 1) * Math.random());
+        order.forEach((p, k) => {
+          if (p.id === 'bFèlix' && Math.random() < 0.25) return; // el Fèlix se’n salta alguna
+          let ans;
+          if (q.kind === 'opcions') ans = (p.bot && Math.random() < 0.7 && q.opts.find(o => p.bot.prefs.includes(o.t)) || (Math.random() < 0.45 ? q.opts[0] : pick(q.opts))).t;
+          else ans = 'tts:' + (p.bot ? pick(p.bot.radio) : RADIO[p.id]);
+          answers.push({ player: p.id, qdef: q.id, answer: ans, at: q.launchedAt + Math.round(Math.exp(Math.random() * 7) * 8 * (speed[p.id] || 1) * 1000) });
+        });
+        const first = answers.filter(x => x.qdef === q.id).sort((x, y) => x.at - y.at)[0];
+        if (first) { thrones.push({ qdef: q.id, player: first.player, used: true });
+          const from = byId(first.player), victim = pick(people.filter(x => x.id !== from.id && (x.id === 'h1' || Math.random() < 0.6))) || pick(people.filter(x => x.id !== from.id));
+          const kind = pick(['bloqueig', 'caca', 'rumor', 'esquirol', 'caca', 'robar']);
+          attacks.push({ id: ++seq, t: first.at, from: from.id, target: victim.id, kind, text: kind === 'rumor' ? pick(['Diuen que plora amb els anuncis de torrons', 'Diuen que no es dutxa en vacances', 'Diuen que és fan secreta de Rosalía']) : kind === 'bloqueig' ? pick(RESCATS) : null, photo: null, status: 'resolved' }); }
+      });
+      people.forEach((p, i) => { orders.push({ player: p.id, batch: 1, text: ORDRES[i % ORDRES.length], done: i % 3 !== 2 }); });
+      [['h1', 'bCarla', 14], ['h0', 'bDani', 6], ['bElna', 'bFèlix', 3], ['h1', 'bElna', 9]].forEach(([a, b, n]) => {
+        const al = { id: ++seq, a, b, status: 'accepted' }; alliances.push(al);
+        for (let k = 0; k < n; k++) msgs.push({ al: al.id, from: k % 3 ? a : b, at: new Date(t0 + k * 3600e3).toISOString(), body: pick(['Jo sospito de la Pastora', 'Has vist què ha contestat?', 'Segur que és en Dani', 'Shhh, que ens llegeixen', 'Doncs jo diria que és noia']) });
+      });
+      const ASK = [['Portes ulleres?', 'No'], ['Tens germans?', 'Sí'], ['Ets de Ribes de tota la vida?', 'Sí'], ['Has plorat aquest any amb una pel·lícula?', 'Sí'], ['Fas esport?', 'Potser'], ['Has viscut fora?', 'No']];
+      people.forEach((p, i) => { const [q, a] = ASK[i % ASK.length]; questions.push({ id: ++seq, asker: p.id, q, a }); });
+      contests.push({ id: ++seq, text: 'Foto amb el jersei més lleig de Nadal', status: 'fet', photos: people.map(p => ({ id: ++seq, player: p.id, photo: botPhoto(seq) })), votes: [], wins: ['bElna'], closed: now - 5 * DAY });
+      people.forEach((p, i) => { if (i % 2 === 0) p.guess = p.target; else p.guess = pick(people.filter(x => x.id !== p.id)).id; });
+      people.forEach(p => { p.wish = JSON.stringify({ size: pick(['S', 'M', 'L']), shoe: String(38 + Math.floor(Math.random() * 7)), color: pick(['Vermell', 'Negre', 'Verd']), likes: ['Xocolata', 'Cinema i sèries'], want: pick(['Una sorpresa', 'Un llibre de misteri', 'Mitjons divertits']), no: 'Colònies' }); });
+      story.slice(0, 7).forEach((st, i) => { st.told = t0 + i * DAY; });
+      say('El pessebre s’ha girat!', null, 'historia');
+      g.status = 'revealed'; changed();
+    },
     status: () => g.status,
     figOf: i => P[i].figure, quiet(v) { quiet = !!v; }, gentle(v) { gentle = !!v; }, targetIs: (i, j) => P[i].target === P[j].id, santaOf: i => P.findIndex(x => x.target === P[i].id),
     // per a les escenes: els robots voten la foto de la persona i (perquè guanyi el concurs)
