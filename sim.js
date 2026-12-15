@@ -29,7 +29,7 @@ export function createSim() {
   const waiting = () => snow.filter(x => x.kind === 'foto' && x.ok == null);
   const snowState = me => { if (g.features.nevada && !snowing()) thaw('temps'); if (!snowing()) return null; const n = g.features.nevada, mine = snow.filter(x => x.player === me?.id);
     const balls = {}; snow.filter(x => x.kind === 'bola').forEach(x => { balls[x.target] = (balls[x.target] || 0) + 1; });
-    return { id: n.id, until: n.until, need: snowNeed(), photos: snow.filter(x => x.ok).length, mine: (x => !x ? null : x.ok == null ? 'espera' : x.ok ? 'ok' : 'no')(mine.find(x => x.kind === 'foto')), ...(me ? {} : { wait: waiting().length, waitKey: waiting().map(x => x.id).join('-') }), myBall: mine.find(x => x.kind === 'bola')?.target || null, balls }; };
+    return { id: n.id, until: n.until, need: snowNeed(), photos: snow.filter(x => x.ok).length, mine: (x => !x ? null : x.ok == null ? 'espera' : x.ok ? 'ok' : 'no')(mine.find(x => x.kind === 'foto')), ...(me ? {} : { wait: waiting().length, waitKey: waiting().map(x => x.id).join('-') }), myBalls: mine.filter(x => x.kind === 'bola').length, balls }; };
   // els robots també envien fotos… i algun fa trampa
   const hotPhoto = (e, c) => 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="${c}"/><text x="200" y="265" font-size="190" text-anchor="middle">${e}</text></svg>`)));
   function botsHot() {
@@ -286,7 +286,7 @@ export function createSim() {
       if (q.kind === 'opcions' && !q.opts.some(o => o.t === a.p_answer)) fail('NO_PERMIS');
       if (answers.some(x => x.player === me.id && x.qdef === q.id)) fail('JA_RESPOST'); return { throne: doAnswer(me, q.id, a.p_answer) }; },
     pes_snowball: a => { const me = byTok(a.p_token); if (g.status !== 'playing' || !snowing()) fail('ENCARA_NO'); const t = byFig(a.p_figure) || fail('NO_PERMIS'); if (t.id === me.id) fail('LA_TEVA');
-      if (snow.some(x => x.player === me.id && x.kind === 'bola')) fail('JA_BOLA'); snow.push({ player: me.id, kind: 'bola', target: a.p_figure }); say(`Algú ha llançat una bola de neu a ${figl(a.p_figure)}. PLAF! ❄️`, null, 'nou'); },
+      const first = !snow.some(x => x.player === me.id && x.kind === 'bola' && x.target === a.p_figure); snow.push({ player: me.id, kind: 'bola', target: a.p_figure }); if (first) say(`Algú ha llançat una bola de neu a ${figl(a.p_figure)}. PLAF! ❄️`, null, 'nou'); },
     pes_thaw_photo: a => { const me = byTok(a.p_token); if (g.status !== 'playing' || !snowing()) fail('ENCARA_NO');
       if (snow.some(x => x.player === me.id && x.ok)) fail('FOTO_APROVADA');
       snow = snow.filter(x => !(x.player === me.id && x.kind === 'foto')); snow.push({ id: ++seq, player: me.id, kind: 'foto', photo: a.p_photo, ok: null }); return { thawed: false }; },

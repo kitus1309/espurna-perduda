@@ -17,7 +17,7 @@ const ERR = {
   BLOQUEJAT: 'Estàs bloquejat! Supera el repte de rescat.', NO_TRON: 'No ets al tron.', JA_USAT: 'Ja has fet la putada.',
   SENSE_PREGUNTA: 'Ara no tens cap pregunta per fer.', JA_POTS: 'Ja pots fer una pregunta!', JA_DEMANAT: 'Ja ho has demanat. Espera que el Caganer et contesti.', JA_EXISTEIX: 'Ja sou aliats (o ja li ho has proposat).', MASSA_ALIATS: 'Ja has triat tots els aliats que podies.', MASSA_GRAN: 'L’arxiu és massa gran.',
   POCS: 'Calen com a mínim 3 persones.', FALTEN_FIGURES: 'Encara hi ha qui no ha triat la seva figura.', FALTEN_TRIES: 'Encara hi ha qui no ha triat a cegues.',
-  NO_ADMIN: 'No ets l’organitzador.', SILENCIAT: 'Aquesta aliança està silenciada.', GLACAT: 'El pessebre està glaçat! Espera que es desglaci.', FOTO_APROVADA: 'La teva foto ja està aprovada!', JA_BOLA: 'Ja has llançat la teva bola de neu.', JA_HI_HA_CONCURS: 'Ja hi ha un concurs en marxa.', POQUES_FOTOS: 'Calen com a mínim dues fotos per poder votar.', LA_TEVA_FOTO: 'La teva foto no te la pots votar, espavilat!', NOMES_ROBAR: 'El tron del concurs només serveix per robar una pregunta.',
+  NO_ADMIN: 'No ets l’organitzador.', SILENCIAT: 'Aquesta aliança està silenciada.', GLACAT: 'El pessebre està glaçat! Espera que es desglaci.', FOTO_APROVADA: 'La teva foto ja està aprovada!', JA_HI_HA_CONCURS: 'Ja hi ha un concurs en marxa.', POQUES_FOTOS: 'Calen com a mínim dues fotos per poder votar.', LA_TEVA_FOTO: 'La teva foto no te la pots votar, espavilat!', NOMES_ROBAR: 'El tron del concurs només serveix per robar una pregunta.',
   CALEN_OPCIONS: 'Posa com a mínim dues opcions, una per línia.', JA_TE_RESPOSTES: 'Ja l’ha respost algú: no es pot canviar.',
   MASSA_AVIAT: 'Encara no: la traïció ha de durar com a mínim 24 hores.', POCS_TRAIDOR: 'Calen com a mínim 4 persones perquè hi hagi traïdors.',
   JA_EXPLICAT: 'Aquest capítol ja l’ha explicat el Caganer.', SENSE_AVISOS: 'Primer activa els avisos en aquest mòbil.', JA_ACABAT: 'El joc ja s’ha acabat.', JA_LLANCADA: 'Aquesta pregunta ja està llançada.', JA_TE_TRON: 'Algú ja seu al tron d’aquesta pregunta.',
@@ -360,8 +360,8 @@ function bigFx(cls, html, ms) {
 const bits = (n, cls, e = '') => Array.from({ length: n }, () => `<i class="${cls}" style="left:${tra(0, 100).toFixed(1)}%;top:${tra(0, 100).toFixed(1)}%;--d:${tra(0, .9).toFixed(2)}s;--s:${tra(.6, 1.5).toFixed(2)}">${e}</i>`).join('');
 const stormFx = () => bigFx('fx-storm', `<div class="frost"></div>${bits(26, 'gust', '❄')}<b>NEVADA!</b>`, 3600);
 const thawFx = () => bigFx('fx-thaw', `<div class="frost"></div><div class="warm"></div>${bits(22, 'drop')}<b>Desglaçat!</b>`, 3600);
-function hitFx() {
-  bigFx('fx-hit', `<div class="splat">${Array.from({ length: 9 }, (_, i) => `<i style="--a:${i * 40 + tra(-12, 12) | 0}deg;--r:${tra(18, 34).toFixed(0)}vmin;--z:${tra(10, 24).toFixed(0)}vmin"></i>`).join('')}</div><b>PLAF!</b>`, 2800);
+function hitFx(k) {
+  bigFx('fx-hit', `<div class="splat">${Array.from({ length: 9 }, (_, i) => `<i style="--a:${i * 40 + tra(-12, 12) | 0}deg;--r:${tra(18, 34).toFixed(0)}vmin;--z:${tra(10, 24).toFixed(0)}vmin"></i>`).join('')}</div><b>PLAF!${k > 1 ? `<br>×${k}` : ''}</b>`, 2800);
   if (!calm()) { $('#app').classList.add('shake'); setTimeout(() => $('#app').classList.remove('shake'), 600); navigator.vibrate?.([60, 40, 120]); }
 }
 // cada cosa surt un sol cop per mòbil: comença a nevar, et toca una bola, es desglaça
@@ -373,7 +373,7 @@ function snowFx() {
     if (!fresh && hits === had) return;
     LS.set('snowFx', { id: n.id, hits });
     if (fresh) stormFx();
-    if (hits > had) setTimeout(hitFx, fresh ? 3700 : 0);
+    if (hits > had) setTimeout(() => hitFx(hits - had), fresh ? 3700 : 0);
   } else if (was) { LS.del('snowFx'); if (playing()) thawFx(); }
 }
 // la bola vola des de baix fins a la figura que has triat i s'hi esclafa
@@ -395,8 +395,7 @@ function nevadaCard() {
   if (thawed() && thawPhotos.list.length) return `<div class="card k" style="--k:#ff8c42">${kindTag('nevada', 'per a tothom')}<h3>🔥 Les fotos que han fos la neu</h3>${thawGrid()}</div>`;
   const n = neu(); if (!n || jailed()) return '';
   const h = Math.max(0, Math.ceil((new Date(n.until) - Date.now()) / 36e5)), left = Math.max(0, n.need - n.photos);
-  const ball = n.myBall ? `<p class="small">⛄ Ja has llançat la teva bola de neu a <b>${esc(figl(n.myBall))}</b>. Ningú no sabrà que has estat tu.</p>`
-    : `<p class="small"><b>Llança una bola de neu</b> a qui vulguis (només una, i ningú no sabrà que has estat tu):</p><div class="minigrid">${S.figures.filter(f => !f.mine).map(f => `<button class="mini-f" data-act="bola" data-fig="${esc(f.figure)}">${img(f.figure)}<span>${armed === 'bola' + f.figure ? 'Toca de nou' : esc(fig(f.figure).name)}</span></button>`).join('')}</div>`;
+  const ball = `<p class="small"><b>Llança boles de neu</b> a qui vulguis, totes les que vulguis. Ningú no sabrà que has estat tu${n.myBalls ? ` (ja n’has llançat ${n.myBalls})` : ''}:</p><div class="minigrid">${S.figures.filter(f => !f.mine).map(f => `<button class="mini-f" data-act="bola" data-fig="${esc(f.figure)}">${img(f.figure)}<span>${esc(fig(f.figure).name)}</span></button>`).join('')}</div>`;
   return `<div class="card k nevada" style="--k:#7cc6ff">${kindTag('nevada', 'per a tothom')}<h3>❄️ El pessebre està glaçat</h3>
     <p class="small">La neu tapa les pistes, el tron està glaçat${S.me.throne && !S.me.throne.used ? ' (la teva putada t’espera fins que es desglaci)' : ''} i els aliats no es poden escriure. Es fon sol d’aquí ${h <= 1 ? 'menys d’una hora' : `${h} hores`}… o abans, si arriben prou fotos calentes.</p>
     <div class="melt" style="--p:${Math.min(100, n.photos / n.need * 100)}%"><i></i><span>🔥</span></div>
@@ -1404,7 +1403,7 @@ document.addEventListener('click', async e => {
   const id = t.dataset.id, f = t.dataset.fig;
   switch (t.dataset.act) {
     case 'retry': load(true); break;
-    case 'bola': if (arm('bola' + f)) { throwBall(document.querySelector(`.mini-f[data-act="bola"][data-fig="${f}"]`)); await act('pes_snowball', { p_token: token, p_figure: f }, 'PLAF! Bola de neu llançada. ❄️'); } break;
+    case 'bola': throwBall(t); act('pes_snowball', { p_token: token, p_figure: f }); break;
     case 'thaw': if (arm('thaw')) act('pes_admin_thaw', { p_admin: admin }, 'Pessebre desglaçat!'); break;
     case 'demo-tphoto': { const r = await act('pes_thaw_photo', { p_token: token, p_photo: demoPhoto('Tassa de xocolata desfeta') }); if (r) toast('Foto enviada! Ara el Caganer ha de dir si és prou calenta. 👀'); break; }
     case 'tq-ok': case 'tq-no': { const ok = t.dataset.act === 'tq-ok'; act('pes_admin_thaw_review', { p_admin: admin, p_id: +id, p_ok: ok }, ok ? 'Foto aprovada i publicada! 🔥' : 'Foto rebutjada. En podrà enviar una altra.'); break; }
