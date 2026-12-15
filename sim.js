@@ -231,7 +231,8 @@ export function createSim() {
         return { id: f.id, text: f.text, at: f.at, kind: f.kind, vote };
       }),
       alliances: alliances.filter(a => (a.a === me.id || a.b === me.id) && a.status !== 'declined').map(a => { const o = byId(a.a === me.id ? a.b : a.a);
-        return { id: a.id, status: a.status, mine: a.a === me.id, other: o.figure, targetFigure: a.status === 'accepted' && g.features.aliats ? byId(allyTarget(a, me))?.figure || null : null,
+        const shown = a.status === 'accepted' && g.features.aliats ? allyTarget(a, me) : null, asker = shown && P.find(p => p.target === shown);
+        return { id: a.id, status: a.status, mine: a.a === me.id, other: o.figure, order: shown ? lastOrder(byId(shown)) : null, questions: asker ? questions.filter(q => q.asker === asker.id).map(({ id, q, a }) => ({ id, q, a })) : [], targetFigure: a.status === 'accepted' && g.features.aliats ? byId(allyTarget(a, me))?.figure || null : null,
           trap: (b => b && b.traitor === me.id && !b.announced ? { id: b.id, since: b.since ? new Date(b.since).toISOString() : null } : null)(trapOf(a)), lied: (b => b && b.victim === me.id && b.announced ? byId(b.decoy).figure : null)(trapOf(a)),
           msgs: msgs.filter(m => m.al === a.id && a.status === 'accepted').map(m => ({ me: m.from === me.id, body: m.body, at: m.at || '' })) }; }),
       nevada: snowState(me),

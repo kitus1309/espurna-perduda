@@ -433,8 +433,10 @@ function askCard(inv) {
   const body = have + (me.askCredits > 0 ? `<p class="small muted">Fes-la ara o guarda-la per quan vulguis: no caduca.</p><form data-form="ask" class="row"><input name="q" maxlength="200" required placeholder="Ex.: Portes ulleres?" style="flex:1" aria-label="Pregunta"><button class="btn sm">Pregunta</button></form>`
     : req?.status === 'pending' ? '<p class="small muted">Has demanat fer una pregunta. El Caganer s’ho està pensant…</p>'
     : unlocked('pregunta') ? `${req?.status === 'denied' ? `<p class="small">L’últim cop el Caganer et va dir: «${esc(req.reply)}»</p>` : ''}<button class="btn sm" data-act="ask-req">Demana fer una pregunta</button>` : '');
-  return `<div class="card k" style="--k:${KIND.personal.c}">${kindTag('personal')}<h3>Pregunta-li</h3>${body}${list.map(q => `<div class="qa"><span>${esc(q.q)}</span><b>${q.a ? esc(q.a) : 'esperant…'}</b></div>`).join('')}</div>`;
+  return `<div class="card k" style="--k:${KIND.personal.c}">${kindTag('personal')}<h3>Pregunta-li</h3>${body}${qaList(list)}</div>`;
 }
+
+const qaList = list => list.map(q => `<div class="qa"><span>${esc(q.q)}</span><b>${q.a ? esc(q.a) : 'esperant…'}</b></div>`).join('');
 
 function wishView(w) {
   if (!w) return '<p class="small muted">Encara no ha omplert la carta.</p>';
@@ -456,7 +458,7 @@ function jo() {
   return `<h2>La meva figura</h2><p class="muted">Així et veu qui t'ha triat: la figura, totes les pistes que has donat i el que t'ha preguntat.</p>
   <div class="solo">${figCard(f, { tag: 'Tu' })}</div>
   ${clueList(f)}
-  ${me.order ? `<div class="card spy"><h3>🕵️ La teva ordre secreta</h3><p>Has de fer: <b>${esc(me.order.text)}</b></p><p class="small muted">${me.order.done == null ? 'Qui t’ha triat també la sap: et vigilarà a la propera quedada. Fes-la sense que es noti massa!' : me.order.done ? 'Complerta!' : 'No complerta: caca al cap!'}</p></div>` : ''}
+  ${me.order ? `<div class="card spy"><h3>🕵️ La teva ordre secreta</h3><p>Has de fer: <b>${esc(me.order.text)}</b></p><p class="small muted">${me.order.done == null ? 'Qui t’ha triat (i els seus aliats) també la sap: et vigilarà a la propera quedada. Fes-la sense que es noti massa!' : me.order.done ? 'Complerta!' : 'No complerta: caca al cap!'}</p></div>` : ''}
   ${S.toReply.length ? `<div class="card"><h3>Preguntes que t'han fet</h3>${S.toReply.map(q => `<div class="qa"><span>${esc(q.q)}</span><b>${q.a ? esc(q.a) : '…'}</b></div>`).join('')}</div>` : ''}
   ${S.game.status === 'revealed' ? (me.wish ? `<div class="card"><h3>La meva carta</h3>${wishView(w)}</div>` : '') : unlocked('carta') || S.confirm ? (me.wish && !wishEdit ? `<div class="card"><h3>La meva carta</h3>${wishView(w)}<button class="btn sm ghost" data-act="wish-edit">Canvia-la</button></div>` : wishForm(w)) : `<div class="card locked"><h3>💌 Carta de desitjos</h3><p class="small muted" style="margin:0">El Caganer l'obrirà més endavant.</p></div>`}
   ${setupCard()}`;
@@ -469,19 +471,24 @@ function trapNote(a) {
   if (!a.trap?.since) return ''; const end = new Date(+new Date(a.trap.since) + 864e5), k = 'betray-stop' + a.trap.id;
   return `<p class="hint">🐍 <b>L’estàs enganyant</b> (va començar ${ago(a.trap.since)}). Es pensa que investigues una altra figura: no te’n vagis de la llengua! ${end <= Date.now() ? 'Si ho atures, sabrà que has estat tu.' : `Ho podràs aturar a partir de ${esc(end.toLocaleString('ca', { weekday: 'long', hour: '2-digit', minute: '2-digit' }))}.`}</p>${end <= Date.now() ? `<button class="btn sm ghost" data-act="betray-stop" data-id="${a.trap.id}">${armed === k ? 'Segur? Toca de nou' : 'Atura la traïció'}</button>` : ''}`;
 }
+// El que el teu aliat sap de la seva figura, a més de les pistes: les preguntes de sí o no i l'ordre secreta
+function allyExtra(a) {
+  return `${a.questions?.length ? `<div class="card k" style="--k:${KIND.personal.c}">${kindTag('personal')}<h3>El que li han preguntat</h3>${qaList(a.questions)}</div>` : ''}
+  ${a.order ? `<div class="card spy"><h3>🕵️ La seva ordre secreta</h3><p>Aquesta figura ha de fer: <b>${esc(a.order.text)}</b></p>${a.order.done == null ? '' : `<p class="small muted">${a.order.done ? 'Diu que l’ha complerta.' : 'No l’ha complerta!'}</p>`}</div>` : ''}`;
+}
 function aliats() {
   const live = playing(), acc = S.alliances.filter(a => a.status === 'accepted'), inc = S.alliances.filter(a => a.status === 'pending' && !a.mine), out = S.alliances.filter(a => a.status === 'pending' && a.mine);
   const taken = new Set(S.alliances.map(a => a.other)), free = S.me.allySlots - S.me.allyUsed;
   const grid = act => `<div class="minigrid">${S.figures.filter(f => !f.mine && !taken.has(f.figure)).map(f => `<button class="mini-f" data-act="${act}" data-fig="${esc(f.figure)}">${img(f.figure)}<span>${esc(fig(f.figure).name)}</span></button>`).join('')}</div>`;
   const theirs = a => a.targetFigure && S.figures.find(f => f.figure === a.targetFigure);
   return `<h2>Aliats</h2>
-  ${caganer('caganer-riu', `<b>Tria un aliat</b>, i accepta els que et triïn a tu. No sabeu qui sou, però veuràs les pistes de la figura que investiga, i ell les de la teva. Si hi surt la teva cara, és qui et fa el regal. 👀`, 'aliats', true)}
+  ${caganer('caganer-riu', `<b>Tria un aliat</b>, i accepta els que et triïn a tu. No sabeu qui sou, però veuràs tot el que sap de la figura que investiga (pistes, preguntes de sí o no i ordre secreta), i ell el mateix de la teva. Si hi surt la teva cara, és qui et fa el regal. 👀`, 'aliats', true)}
   ${live && S.hunting ? `<div class="card"><h3>🐍 Tria a qui enganyes${S.hunting > 1 ? ` (${S.hunting})` : ''}</h3><p class="small muted">Li arribarà una proposta normal i corrent. Si l’accepta, es pensarà que investigues una altra figura.</p>${grid('betray-pick')}</div>` : ''}
   ${inc.map(a => `<div class="card"><p><b>${esc(fig(a.other).name)}</b> vol ser el teu aliat.</p><div class="row"><button class="btn sm" data-act="ally-yes" data-id="${a.id}">Accepta</button><button class="btn sm ghost" data-act="ally-no" data-id="${a.id}">No</button></div></div>`).join('')}
   ${acc.map(a => { const f = theirs(a), mine = f && f.figure === S.me.figure;
     return `<div class="card"><h3>${img(a.other, 'av')} ${esc(fig(a.other).name)}</h3>${trapNote(a)}<div class="chat">${a.msgs.map(m => `<div class="msg ${m.me ? 'me' : ''}">${esc(m.body)}</div>`).join('') || '<p class="small muted">Encara no us heu dit res.</p>'}</div>
     ${live && neu() ? '<p class="small muted">❄️ Els missatges s’han glaçat pel camí. Quan es desglaci el pessebre us podreu tornar a escriure.</p>' : live ? `<form class="row" data-form="say" data-id="${a.id}"><input name="body" maxlength="600" required placeholder="Escriu-li" style="flex:1" aria-label="Missatge"><button class="btn sm">Envia</button></form>` : ''}</div>
-    ${f ? `<h3 class="sub">🔍 La figura que investiga ${esc(fig(a.other).name)}</h3>${mine ? caganer('caganer-riu', 'Ep… aquestes pistes et sonen? 😏', null) : ''}<div class="solo">${figCard(f, { tag: mine ? 'Tu!' : 'Del teu aliat' })}</div>${clueList(f)}` : ''}`; }).join('')}
+    ${f ? `<h3 class="sub">🔍 La figura que investiga ${esc(fig(a.other).name)}</h3>${mine ? caganer('caganer-riu', 'Ep… aquestes pistes et sonen? 😏', null) : ''}<div class="solo">${figCard(f, { tag: mine ? 'Tu!' : 'Del teu aliat' })}</div>${clueList(f)}${allyExtra(a)}` : ''}`; }).join('')}
   ${out.length ? `<div class="card"><h3>Esperant resposta</h3>${out.map(a => `<div class="row" style="align-items:center"><span style="flex:1">${esc(fig(a.other).name)}</span><button class="btn sm ghost" data-act="ally-cancel" data-id="${a.id}">Retira la proposta</button></div>`).join('')}</div>` : ''}
   ${live && free > 0 ? `<h3 class="sub">🤝 ${free > 1 ? `Pots triar ${free} aliats` : 'Pots triar un aliat'}</h3>${grid('ally')}<p class="small muted">Toca una figura per proposar-li aliança.</p>` : ''}
   ${live && free <= 0 ? '<p class="small muted">Ja has triat. Encara pots acceptar qui et triï a tu.</p>' : ''}`;
