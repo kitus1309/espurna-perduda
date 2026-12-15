@@ -160,7 +160,7 @@ const SCENES = {
     ['L’altra banda rep la proposta i l’accepta (si és l’Anna, ho fa ella des del seu mòbil; si és un robot, sol).', async () => { if (SIM.santaOf(1) === 0) { await tab(0, 'aliats'); top(0); await tap(0, '[data-act="ally-yes"]'); } else await sl(3500); await tab(1, 'aliats'); }],
     ['Ja són aliats i parlen amb un <b>xat lliure</b>. En Biel l’estira de la llengua.', async () => { await typeIn(1, '[data-form="say"] input', 'Hola! Tu què investigues? 😇'); await tap(1, '[data-form="say"] button'); await sl(3500); await show(1, '.chat'); }],
     ['A sota hi ha el més important: <b>les pistes de la figura que investiga el seu aliat</b>… i és la d’en Biel! Ara ja sap qui li fa el regal. 👀', async () => { await show(1, '.sub'); }],
-    ['<b>Resum:</b> cadascú tria un aliat, hi parla lliurement i en veu les pistes que investiga. Si encertes qui et regala, hi veuràs la teva pròpia cara. Però compte: l’Anna pot temptar traïdors (Organitza → Més), i aleshores el que veus és mentida. <i>Fi de l’escena.</i>', null],
+    ['<b>Resum:</b> cadascú tria un aliat, hi parla lliurement i en veu les pistes que investiga. Si encertes qui et regala, hi veuràs la teva pròpia cara. <i>Fi de l’escena.</i>', null],
   ] },
   concurs: { title: '🏆 Com funciona el concurs del tron', steps: [
     ['Preparo una partida ja començada. Perquè hi hagi alguna cosa per robar, el Caganer regala una pregunta de sí o no a tothom.', async () => { await startGame(); await adm('preguntes'); await tap(0, '[data-act="ask-all"]'); await tap(0, '[data-act="ask-all"]'); }],

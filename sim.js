@@ -364,7 +364,7 @@ export function createSim() {
     pes_admin_feature: a => {
       if (!['pregunta', 'aliats', 'carta', 'aposta'].includes(a.p_key)) fail('NO_PERMIS'); if (!['playing', 'confirmed'].includes(g.status)) fail('ENCARA_NO');
       const was = !!g.features[a.p_key]; g.features[a.p_key] = !!a.p_on; if (!a.p_on || was) return;
-      say({ pregunta: 'Nou! Ja podeu demanar al Caganer fer una pregunta de sí o no a la figura que vau triar.', aliats: 'Nou! Cadascú pot triar un aliat, i acceptar tots els que el triïn. Veureu les pistes de la figura que investiga… si és que no us menteix. I si hi veieu la vostra cara, ja sabeu qui us fa el regal!', carta: 'Nou! Ja podeu omplir la carta de desitjos.', aposta: 'Nou! Toca apostar: qui s’amaga darrere la figura que vas triar?' }[a.p_key]);
+      say({ pregunta: 'Nou! Ja podeu demanar al Caganer fer una pregunta de sí o no a la figura que vau triar.', aliats: 'Nou! Cadascú pot triar un aliat, i acceptar tots els que el triïn. Veureu les pistes de la figura que investiga… si hi veieu la vostra cara, ja sabeu qui us fa el regal!', carta: 'Nou! Ja podeu omplir la carta de desitjos.', aposta: 'Nou! Toca apostar: qui s’amaga darrere la figura que vas triar?' }[a.p_key]);
       const bots = P.filter(p => p.bot);
       if (a.p_key === 'aposta') bots.forEach(b => { b.guess = Math.random() < 0.6 ? b.target : pick(P.filter(x => x.id !== b.id)).id; });
       if (a.p_key === 'pregunta') botRequest();

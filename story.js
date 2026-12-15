@@ -47,7 +47,7 @@ export const TUTORIAL = [
 // Coses que l'organitzador engega quan vol (al principi totes apagades)
 export const FEATURES = {
   pregunta: { e: '❓', title: 'Preguntes personals', text: 'Demanar al Caganer fer una pregunta de sí o no a la figura que vas triar.' },
-  aliats: { e: '🤝', title: 'Aliats', text: 'Cadascú tria un aliat (i pot acceptar els que el triïn) i hi parla lliurement, sense saber qui és. Veus les pistes de la figura que investiga el teu aliat… si no et menteix. Si hi veus la teva cara, ja saps qui et regala.' },
+  aliats: { e: '🤝', title: 'Aliats', text: 'Cadascú tria un aliat (i pot acceptar els que el triïn) i hi parla lliurement, sense saber qui és. Veus les pistes de la figura que investiga el teu aliat. Si hi veus la teva cara, ja saps qui et regala.' },
   carta: { e: '💌', title: 'Carta de desitjos', text: 'La veurà qui et regala quan sàpiga que ets tu.' },
   aposta: { e: '🎯', title: 'L’aposta', text: 'Digues qui creus que s’amaga darrere la teva figura triada.' },
 };
@@ -91,7 +91,7 @@ export const HISTORIA = [
   { unlock: 'pregunta', text: 'He fet un forat a la paret de la cova i hi he posat una finestreta. Per aquí em podeu demanar una pregunta de sí o no sobre la figura que vau triar. Jo decideixo si l’obro. Si porteu torrons, l’obro més.' },
   { text: 'He repassat les vostres respostes al meu quadern. Hi ha figures que menteixen més que el Dimoni. Però recordeu: la gent enganya, les pistes no tant. Mireu com va vestida la vostra figura i què diu per la ràdio.' },
   { text: 'El Pescador Mentider diu que ha pescat un peix més gran que la cova. Ningú no se’l creu: l’any passat deia que havia pescat una sirena, i era una bossa del Mercadona.' },
-  { unlock: 'aliats', text: 'Fa anys que el bou i la mula es passen pistes d’amagat. Doncs vosaltres també: cadascú pot triar un aliat, i acceptar tots els que el triïn. Veureu les pistes de la figura que investiga el vostre aliat… si és que no us menteix. I si un dia hi veieu la vostra pròpia cara… ja sabeu qui us fa el regal.' },
+  { unlock: 'aliats', text: 'Fa anys que el bou i la mula es passen pistes d’amagat. Doncs vosaltres també: cadascú pot triar un aliat, i acceptar tots els que el triïn. Veureu les pistes de la figura que investiga el vostre aliat. I si un dia hi veieu la vostra pròpia cara… ja sabeu qui us fa el regal.' },
   { text: 'Drama al pessebre: el camell dels Reis ha desaparegut. En Melcior diu que l’últim cop el van veure prop de la cova, menjant molsa. Jo no he estat. Jo només cago.' },
   { unlock: 'ask', text: 'S’ha glaçat el riu de paper de plata i el Pastor ha caigut de cul. M’he rigut tant que avui estic generós: tothom té una pregunta de sí o no de regal. Feu-la ara o guardeu-la.' },
   { text: 'Parlem del meu tron: tothom s’hi vol asseure i ningú no el vol netejar. Fixeu-vos bé en qui ataca a qui: les putades també són pistes. Ningú no fot una caca al cap a qui li regala… o sí?' },
