@@ -189,10 +189,43 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
     linear-gradient(#dff3ff55,#dff3ff22 60%,#fff8)}
 .bola{position:absolute;top:38%;left:50%;transform:translateX(-50%);z-index:3;font:800 15px Nunito;background:#fff;color:#14213f;border-radius:14px;padding:2px 8px;box-shadow:0 2px 6px #0006;animation:bob 1.6s ease-in-out infinite}
 .card.nevada{background:linear-gradient(160deg,#7cc6ff33,#ffffff08)}
-body.nevant::before{content:'';position:fixed;inset:-100px 0 0;z-index:50;pointer-events:none;opacity:.7;
-  background-image:radial-gradient(#fff 1.5px,#0000 2.5px),radial-gradient(#fffa 1px,#0000 2px);background-size:90px 90px,55px 55px;background-position:0 0,20px 30px;animation:neva 9s linear infinite}
-@keyframes neva{to{background-position:30px 90px,-10px 140px}}
-@media (prefers-reduced-motion:reduce){body.nevant::before{animation:none}}
+#flakes{position:fixed;inset:0;z-index:15;pointer-events:none;overflow:hidden}
+#flakes i{position:absolute;top:-20px;width:var(--s);height:var(--s);border-radius:50%;background:radial-gradient(#fff 35%,#fff0 72%);opacity:var(--o);animation:flake var(--t) linear var(--d) infinite}
+@keyframes flake{50%{transform:translate(var(--x),52vh)}to{transform:translate(0,106vh)}}
+.fstage.neu>img:not(.terra){animation:tremola 5s linear infinite}
+@keyframes tremola{0%,86%,100%{transform:none}88%,92%,96%{transform:translateX(-2px) rotate(-.8deg)}90%,94%,98%{transform:translateX(2px) rotate(.8deg)}}
+/* barra de desglaç */
+.melt{position:relative;height:18px;margin:16px 0 8px;border-radius:99px;background:linear-gradient(90deg,#bfe9ff66,#ffffff44);box-shadow:inset 0 0 0 1.5px #ffffff55}
+.melt i{position:absolute;inset:0 auto 0 0;width:var(--p);min-width:18px;border-radius:99px;background:linear-gradient(90deg,#ffc861,#ff7a2f,#ff4d3a);background-size:200% 100%;animation:brasa 2.4s ease-in-out infinite alternate}
+.melt span{position:absolute;left:max(var(--p),18px);top:50%;font-size:28px;line-height:1;transform:translate(-60%,-62%);animation:flama .9s ease-in-out infinite alternate;transform-origin:50% 90%}
+@keyframes brasa{to{background-position:100% 0}}
+@keyframes flama{to{transform:translate(-60%,-66%) scale(1.14,1.22) rotate(4deg)}}
+/* fotos per aprovar (organitzador) */
+.tqueue{display:grid;gap:10px;margin:10px 0}.tq{background:#0003;border-radius:14px;padding:8px}
+.tq img{display:block;width:100%;max-height:300px;object-fit:contain;border-radius:10px;margin-bottom:8px}
+/* pantalla completa: comença a nevar, bola rebuda, desglaç */
+#bigfx{position:fixed;inset:0;z-index:70;pointer-events:none;overflow:hidden;display:grid;place-items:center}
+#bigfx b{position:relative;font:800 clamp(44px,15vw,96px)/1 Grandstander;color:#fff;text-shadow:0 5px 0 #14213f,0 0 34px #14213f;animation:fxtxt var(--len,3.4s) cubic-bezier(.2,1.5,.4,1) both}
+@keyframes fxtxt{0%{transform:scale(.2) rotate(-10deg);opacity:0}16%,78%{transform:none;opacity:1}100%{transform:scale(1.15);opacity:0}}
+.frost{position:absolute;inset:0;background:radial-gradient(ellipse at center,#fff0 30%,#cfefff99 68%,#fff 100%);box-shadow:inset 0 0 90px 30px #fff}
+.fx-storm .frost{animation:gel 3.5s ease-out both}.fx-thaw .frost{animation:desgel 2.2s ease-in both}
+@keyframes gel{0%{transform:scale(1.7);opacity:0}35%,70%{transform:none;opacity:1}100%{opacity:0}}
+@keyframes desgel{0%{opacity:1}100%{transform:scale(1.7);opacity:0}}
+.gust{position:absolute;font:normal calc(26px*var(--s)) sans-serif;color:#fff;animation:gust 1.7s ease-in var(--d) both}
+@keyframes gust{from{transform:translate(-70vw,-40vh);opacity:0}30%{opacity:1}to{transform:translate(80vw,50vh) rotate(540deg);opacity:0}}
+.warm{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 110%,#ff8c42cc,#ffc86155 45%,#fff0 72%);animation:warm 3.5s ease-in-out both}
+@keyframes warm{0%,100%{opacity:0}45%{opacity:1}}
+.drop{position:absolute;width:calc(9px*var(--s));height:calc(13px*var(--s));border-radius:50% 50% 50% 50%/65% 65% 40% 40%;background:#bfe9ff;animation:drop 1.5s ease-in var(--d) both}
+@keyframes drop{0%{transform:scale(0)}25%{transform:none;opacity:1}100%{transform:translateY(90vh);opacity:.2}}
+#bigfx.fx-hit{--len:2.6s}
+.splat{position:absolute;left:50%;top:50%;width:52vmin;height:52vmin;margin:-26vmin;border-radius:47% 53% 55% 45%/52% 46% 54% 48%;background:radial-gradient(circle at 40% 35%,#fff,#e3f4ff 70%,#c5e6fa);animation:splat 2.7s ease-in both}
+.splat i{position:absolute;left:50%;top:50%;width:var(--z);height:var(--z);margin:calc(var(--z)/-2);border-radius:50%;background:#eef8ff;transform:rotate(var(--a)) translateX(var(--r))}
+@keyframes splat{0%{transform:scale(.05)}9%{transform:scale(1.15)}14%,55%{transform:none;opacity:1}100%{transform:translateY(45vh) scale(.9,1.3);opacity:0}}
+#app.shake{animation:shake .5s linear}
+@keyframes shake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
+.flyball,.flybit{position:fixed;left:0;top:0;z-index:71;pointer-events:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#d3ecfb)}
+.flyball{width:40px;height:40px;margin:-20px;box-shadow:0 6px 16px #0005}.flybit{width:12px;height:12px;margin:-6px}
+@media (prefers-reduced-motion:reduce){#flakes i,.fstage.neu>img:not(.terra),.melt i,.melt span{animation:none}#flakes i{top:calc(var(--o)*100% - 20px)}}
 
 /* ---------- Wrapped del Caganer (pantalla completa, quan es gira el pessebre) ---------- */
 .w-btn{margin:14px 0 4px;font-size:19px;min-height:58px;animation:wglow 2.4s ease-in-out infinite}

@@ -17,7 +17,7 @@ const ERR = {
   BLOQUEJAT: 'Estàs bloquejat! Supera el repte de rescat.', NO_TRON: 'No ets al tron.', JA_USAT: 'Ja has fet la putada.',
   SENSE_PREGUNTA: 'Ara no tens cap pregunta per fer.', JA_POTS: 'Ja pots fer una pregunta!', JA_DEMANAT: 'Ja ho has demanat. Espera que el Caganer et contesti.', JA_EXISTEIX: 'Ja sou aliats (o ja li ho has proposat).', MASSA_ALIATS: 'Ja has triat tots els aliats que podies.', MASSA_GRAN: 'L’arxiu és massa gran.',
   POCS: 'Calen com a mínim 3 persones.', FALTEN_FIGURES: 'Encara hi ha qui no ha triat la seva figura.', FALTEN_TRIES: 'Encara hi ha qui no ha triat a cegues.',
-  NO_ADMIN: 'No ets l’organitzador.', SILENCIAT: 'Aquesta aliança està silenciada.', GLACAT: 'El pessebre està glaçat! Espera que es desglaci.', JA_BOLA: 'Ja has llançat la teva bola de neu.', JA_HI_HA_CONCURS: 'Ja hi ha un concurs en marxa.', POQUES_FOTOS: 'Calen com a mínim dues fotos per poder votar.', LA_TEVA_FOTO: 'La teva foto no te la pots votar, espavilat!', NOMES_ROBAR: 'El tron del concurs només serveix per robar una pregunta.',
+  NO_ADMIN: 'No ets l’organitzador.', SILENCIAT: 'Aquesta aliança està silenciada.', GLACAT: 'El pessebre està glaçat! Espera que es desglaci.', FOTO_APROVADA: 'La teva foto ja està aprovada!', JA_BOLA: 'Ja has llançat la teva bola de neu.', JA_HI_HA_CONCURS: 'Ja hi ha un concurs en marxa.', POQUES_FOTOS: 'Calen com a mínim dues fotos per poder votar.', LA_TEVA_FOTO: 'La teva foto no te la pots votar, espavilat!', NOMES_ROBAR: 'El tron del concurs només serveix per robar una pregunta.',
   CALEN_OPCIONS: 'Posa com a mínim dues opcions, una per línia.', JA_TE_RESPOSTES: 'Ja l’ha respost algú: no es pot canviar.',
   MASSA_AVIAT: 'Encara no: la traïció ha de durar com a mínim 24 hores.', POCS_TRAIDOR: 'Calen com a mínim 4 persones perquè hi hagi traïdors.',
   JA_EXPLICAT: 'Aquest capítol ja l’ha explicat el Caganer.', SENSE_AVISOS: 'Primer activa els avisos en aquest mòbil.', JA_ACABAT: 'El joc ja s’ha acabat.', JA_LLANCADA: 'Aquesta pregunta ja està llançada.', JA_TE_TRON: 'Algú ja seu al tron d’aquesta pregunta.',
@@ -30,7 +30,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(PFX + k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem(PFX + k); } catch {} },
 };
-const FLAGS = ['onboarded', 'askSeen', 'confSeen', 'tab', 'seenFeed', 'seenAlly', 'seenChats'];
+const FLAGS = ['onboarded', 'askSeen', 'confSeen', 'tab', 'seenFeed', 'seenAlly', 'seenChats', 'snowFx'];
 if (SIM) { FLAGS.forEach(k => LS.del(k)); LS.set('token', SIM.token(DEMO_I)); LS.set('admin', DEMO_I === 0 ? 'demo-admin' : null); }
 else if (qs.get('t')) { LS.set('token', qs.get('t')); if (qs.get('m')) LS.set('admin', qs.get('m')); history.replaceState(null, '', location.pathname); }
 if (!SIM && qs.get('c')) { LS.set('invite', qs.get('c').toUpperCase().slice(0, 5)); history.replaceState(null, '', location.pathname); }
@@ -78,9 +78,10 @@ async function load(force) {
     if (!SIM) LS.set('cache', { t: token, s, a });
     // també es redibuixa si només canvia el que veu l'organitzador (p. ex. algú demana una pregunta)
     const changed = JSON.stringify([s, a]) !== JSON.stringify([S, A]); S = s; A = a; setFeatures(S?.game?.features);
-    await Promise.all([loadContestPhotos(), loadThawPhotos()]);
+    await Promise.all([loadContestPhotos(), loadThawPhotos(), loadThawQueue()]);
     const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || [...document.querySelectorAll('#app textarea, #app input:not([type=hidden])')].some(x => x.value && x.value !== x.defaultValue);
     if (force || (changed && !typing && !recording())) render();
+    snowFx();
   } catch (e) {
     if (e.code === 'NO_PLAYER') { LS.del('token'); LS.del('admin'); LS.del('cache'); token = admin = null; S = null; render(); }
     else if (!S) $('#app').innerHTML = `<p class="loading">No hi ha connexió. <button class="btn sm" data-act="retry">Torna-ho a provar</button></p>`;
@@ -159,14 +160,14 @@ function renderTabs() {
   const count = { pessebre: news, investiga: playing() && !jailed() ? S.me.askCredits || 0 : 0 };
   const open = !jailed() && tab === 'aliats' && allySec === 'xat' && document.visibilityState === 'visible' && S.alliances.find(a => a.id === allyChat);
   if (open && chatNew(open)) LS.set('seenChats', { ...LS.get('seenChats', {}), [open.id]: chatLast({ msgs: open.msgs.filter(m => !m.me) }).at });
-  const dot = { aliats: !jailed() && (S.alliances.some(chatNew) || S.alliances.some(a => a.status === 'pending' && !a.mine)) };
+  const dot = { admin: !!A?.nevada?.wait, aliats: !jailed() && (S.alliances.some(chatNew) || S.alliances.some(a => a.status === 'pending' && !a.mine)) };
   nav.innerHTML = T.map(([k, l, e]) => `<button data-tab="${k}" ${tab === k ? 'aria-current="page"' : ''}>${count[k] ? `<span class="badge ${k === 'investiga' ? 'q' : ''}">${count[k] > 99 ? '99+' : count[k]}</span>` : dot[k] ? '<span class="pip"></span>' : ''}<span class="ti" aria-hidden="true">${e}</span>${l}</button>`).join('');
 }
 
 // ---------- render ----------
 function render() {
   const app = $('#app'), was = $('.chat.big'), keep = was && was.scrollHeight - was.scrollTop - was.clientHeight > 40 ? was.scrollTop : null;
-  document.body.classList.toggle('nevant', !!(S && neu()));
+  flakes(!!(S && neu()));
   if (view === 'tutorial') app.innerHTML = tutorial();
   else if (!token) app.innerHTML = welcome();
   else if (!S) return;
@@ -323,21 +324,87 @@ function rescueUI() {
 // ---------- Concurs del tron: foto per a un repte, es vota sense saber de qui és, i qui guanya pot robar una pregunta ----------
 let thawPhotos = { key: '', list: [] };
 async function loadThawPhotos() {
-  const n = neu(), key = n ? `${n.id}:${n.photos}` : '';
+  const n = neu(), d = thawed(), key = n ? `${n.id}:${n.photos}` : d ? `fosa:${d.id}` : '';
   if (key === thawPhotos.key) return;
-  thawPhotos = { key, list: key && n.photos ? await api('pes_thaw_photos', { p_token: token }).catch(() => []) : [] };
+  thawPhotos = { key, list: key && (d || n.photos) ? await api('pes_thaw_photos', { p_token: token }).catch(() => []) : [] };
+}
+// un cop desglaçat, les fotos aprovades es veuen un dia més
+const thawed = () => { const d = playing() && !S.nevada && S.game.features?.desglac; return d && new Date(d.until) > Date.now() ? d : null; };
+// fotos calentes que esperen el vistiplau del Caganer (només les veu l'organitzador, i sense saber de qui són)
+let thawQueue = { key: '', list: [] };
+async function loadThawQueue() {
+  const n = admin && A?.nevada, key = n?.wait ? `${n.id}:${n.waitKey}` : '';
+  if (key === thawQueue.key) return;
+  const list = key ? await api('pes_admin_thaw_photos', { p_admin: admin }).catch(() => null) : [];
+  thawQueue = list ? { key, list } : { key: '', list: [] };
+}
+const thawQueueHTML = () => thawQueue.list.length ? `<div class="tqueue">${thawQueue.list.map(p => `<div class="tq"><img src="${esc(p.photo)}" alt="Foto per aprovar"><div class="row"><button class="btn sm" data-act="tq-ok" data-id="${p.id}">🔥 Crema!</button><button class="btn sm ghost" data-act="tq-no" data-id="${p.id}">🥶 Això és fred</button></div></div>`).join('')}</div>` : '';
+const thawGrid = () => `<div class="cgrid">${thawPhotos.list.map(p => `<div class="cph"><img src="${esc(p.photo)}" alt="Foto calenta"><span>${p.mine ? 'La teva' : '🔥'}</span></div>`).join('')}</div>`;
+
+// ---------- animacions de la nevada ----------
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tra = (a, b) => a + Math.random() * (b - a);
+// neu que cau: fora de #app perquè no torni a començar cada cop que es redibuixa
+function flakes(on) {
+  const el = $('#flakes');
+  if (!on) { el?.remove(); return; }
+  if (el) return;
+  document.body.insertAdjacentHTML('beforeend', `<div id="flakes" aria-hidden="true">${Array.from({ length: 34 }, (_, i) => `<i style="left:${tra(-5, 100).toFixed(1)}%;--s:${(i % 5 ? tra(3, 7) : tra(9, 14)).toFixed(1)}px;--x:${tra(-40, 70).toFixed(0)}px;--t:${tra(6, 14).toFixed(1)}s;--d:-${tra(0, 14).toFixed(1)}s;--o:${tra(.45, .95).toFixed(2)}"></i>`).join('')}</div>`);
+}
+function bigFx(cls, html, ms) {
+  if (calm()) return;
+  $('#bigfx')?.remove();
+  document.body.insertAdjacentHTML('beforeend', `<div id="bigfx" class="${cls}" aria-hidden="true">${html}</div>`);
+  const el = $('#bigfx'); setTimeout(() => el.remove(), ms);
+}
+const bits = (n, cls, e = '') => Array.from({ length: n }, () => `<i class="${cls}" style="left:${tra(0, 100).toFixed(1)}%;top:${tra(0, 100).toFixed(1)}%;--d:${tra(0, .9).toFixed(2)}s;--s:${tra(.6, 1.5).toFixed(2)}">${e}</i>`).join('');
+const stormFx = () => bigFx('fx-storm', `<div class="frost"></div>${bits(26, 'gust', '❄')}<b>NEVADA!</b>`, 3600);
+const thawFx = () => bigFx('fx-thaw', `<div class="frost"></div><div class="warm"></div>${bits(22, 'drop')}<b>Desglaçat!</b>`, 3600);
+function hitFx() {
+  bigFx('fx-hit', `<div class="splat">${Array.from({ length: 9 }, (_, i) => `<i style="--a:${i * 40 + tra(-12, 12) | 0}deg;--r:${tra(18, 34).toFixed(0)}vmin;--z:${tra(10, 24).toFixed(0)}vmin"></i>`).join('')}</div><b>PLAF!</b>`, 2800);
+  if (!calm()) { $('#app').classList.add('shake'); setTimeout(() => $('#app').classList.remove('shake'), 600); navigator.vibrate?.([60, 40, 120]); }
+}
+// cada cosa surt un sol cop per mòbil: comença a nevar, et toca una bola, es desglaça
+function snowFx() {
+  if (document.hidden || !S) return;
+  const n = neu(), was = LS.get('snowFx');
+  if (n) {
+    const hits = n.balls?.[S.me.figure] || 0, fresh = was?.id !== n.id, had = fresh ? 0 : was.hits;
+    if (!fresh && hits === had) return;
+    LS.set('snowFx', { id: n.id, hits });
+    if (fresh) stormFx();
+    if (hits > had) setTimeout(hitFx, fresh ? 3700 : 0);
+  } else if (was) { LS.del('snowFx'); if (playing()) thawFx(); }
+}
+// la bola vola des de baix fins a la figura que has triat i s'hi esclafa
+function throwBall(target) {
+  if (!target || calm()) return;
+  const r = target.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height * .4, x0 = innerWidth / 2, y0 = innerHeight + 60;
+  const b = document.createElement('div'); b.className = 'flyball'; b.setAttribute('aria-hidden', 'true'); document.body.append(b);
+  const at = (px, py, s, deg) => `translate(${px}px,${py}px) scale(${s}) rotate(${deg}deg)`;
+  b.animate([{ transform: at(x0, y0, 2.6, 0) }, { transform: at((x0 + x) / 2, Math.min(y, y0) - 90, 1.7, 260), offset: .6, easing: 'ease-in' }, { transform: at(x, y, .9, 480) }], { duration: 650, easing: 'ease-out', fill: 'forwards' }).onfinish = () => {
+    b.remove();
+    for (let i = 0; i < 14; i++) {
+      const p = document.createElement('div'); p.className = 'flybit'; p.setAttribute('aria-hidden', 'true'); document.body.append(p);
+      const a = tra(0, 6.28), d = tra(30, 95), s = tra(.5, 1.6);
+      p.animate([{ transform: at(x, y, s, 0), opacity: 1 }, { transform: at(x + Math.cos(a) * d, y + Math.sin(a) * d + 30, s * .3, 0), opacity: 0 }], { duration: tra(450, 800), easing: 'cubic-bezier(.1,.7,.4,1)' }).onfinish = () => p.remove();
+    }
+  };
 }
 function nevadaCard() {
+  if (thawed() && thawPhotos.list.length) return `<div class="card k" style="--k:#ff8c42">${kindTag('nevada', 'per a tothom')}<h3>🔥 Les fotos que han fos la neu</h3>${thawGrid()}</div>`;
   const n = neu(); if (!n || jailed()) return '';
   const h = Math.max(0, Math.ceil((new Date(n.until) - Date.now()) / 36e5)), left = Math.max(0, n.need - n.photos);
   const ball = n.myBall ? `<p class="small">⛄ Ja has llançat la teva bola de neu a <b>${esc(figl(n.myBall))}</b>. Ningú no sabrà que has estat tu.</p>`
     : `<p class="small"><b>Llança una bola de neu</b> a qui vulguis (només una, i ningú no sabrà que has estat tu):</p><div class="minigrid">${S.figures.filter(f => !f.mine).map(f => `<button class="mini-f" data-act="bola" data-fig="${esc(f.figure)}">${img(f.figure)}<span>${armed === 'bola' + f.figure ? 'Toca de nou' : esc(fig(f.figure).name)}</span></button>`).join('')}</div>`;
   return `<div class="card k nevada" style="--k:#7cc6ff">${kindTag('nevada', 'per a tothom')}<h3>❄️ El pessebre està glaçat</h3>
     <p class="small">La neu tapa les pistes, el tron està glaçat${S.me.throne && !S.me.throne.used ? ' (la teva putada t’espera fins que es desglaci)' : ''} i els aliats no es poden escriure. Es fon sol d’aquí ${h <= 1 ? 'menys d’una hora' : `${h} hores`}… o abans, si arriben prou fotos calentes.</p>
-    <p><b>🔥 ${n.photos} de ${n.need}</b> fotos calentes${left ? ` · en falten ${left}` : ''}</p>
-    <div class="row"><label class="btn sm">📷 ${n.sent ? 'Canvia la teva foto' : 'Envia una foto calenta'}<input type="file" accept="image/*" capture="environment" data-act="tphoto" hidden></label>${SIM ? '<button class="btn sm ghost" data-act="demo-tphoto">Usa una foto de prova</button>' : ''}</div>
-    <p class="small muted">Un cafè, una manta, l’estufa, una sopa, la calefacció… Que no se’t vegi la cara.</p>
-    ${thawPhotos.list.length ? `<div class="cgrid">${thawPhotos.list.map(p => `<div class="cph"><img src="${esc(p.photo)}" alt="Foto calenta"><span>${p.mine ? 'La teva' : '🔥'}</span></div>`).join('')}</div>` : ''}
+    <div class="melt" style="--p:${Math.min(100, n.photos / n.need * 100)}%"><i></i><span>🔥</span></div>
+    <p><b>${n.photos} de ${n.need}</b> fotos aprovades${left ? ` · en falten ${left}` : ''}</p>
+    ${n.mine === 'espera' ? '<p class="hint">👀 El Caganer s’està mirant la teva foto. Si la troba prou calenta, la publicarà i comptarà.</p>' : n.mine === 'no' ? '<p class="hint">🥶 El Caganer diu que la teva foto no és prou calenta. Envia’n una altra!</p>' : n.mine === 'ok' ? '<p class="hint">🔥 La teva foto està aprovada. Ben fet!</p>' : ''}
+    ${n.mine === 'ok' ? '' : `<div class="row"><label class="btn sm">📷 ${n.mine === 'espera' ? 'Canvia la teva foto' : n.mine === 'no' ? 'Envia’n una altra' : 'Envia una foto calenta'}<input type="file" accept="image/*" capture="environment" data-act="tphoto" hidden></label>${SIM ? '<button class="btn sm ghost" data-act="demo-tphoto">Usa una foto de prova</button>' : ''}</div>
+    <p class="small muted">Un cafè, una manta, l’estufa, una sopa, la calefacció… Que no se’t vegi la cara. El Caganer la mira abans de publicar-la, i no sap de qui és.</p>`}
+    ${thawPhotos.list.length ? thawGrid() : ''}
     ${ball}</div>`;
 }
 let contestPhotos = { key: '', list: [] };
@@ -1034,7 +1101,7 @@ function superCard(peek = false) {
   const kv = (l, v) => `<li><span>${l}</span><span style="margin-left:auto"><b>${v}</b></span></li>`;
   const card = g => {
     const [e, l] = ST[g.status] || ['❔', g.status], open = supOpen === g.code, np = g.players.length;
-    const feats = Object.entries(g.features || {}).filter(([, v]) => v).map(([k]) => ({ pregunta: '❓ Finestreta', carta: '💌 Carta de desitjos', aliats: '🤝 Aliats', aposta: '🎯 Apostes', ask: '🎁 Pregunta regalada a tothom', camell: '🐪 El camell ha tornat', dempeus: '🧍 Tothom dempeus', gall: '🐓 Gall Cantaire', tio: '🪵 Tió Desembussat', peix: '🐟 Pescador Sincer', nevada: '❄️ Nevant' })[k] || esc(k));
+    const feats = Object.entries(g.features || {}).filter(([, v]) => v).map(([k]) => ({ pregunta: '❓ Finestreta', carta: '💌 Carta de desitjos', aliats: '🤝 Aliats', aposta: '🎯 Apostes', ask: '🎁 Pregunta regalada a tothom', camell: '🐪 El camell ha tornat', dempeus: '🧍 Tothom dempeus', gall: '🐓 Gall Cantaire', tio: '🪵 Tió Desembussat', peix: '🐟 Pescador Sincer', nevada: '❄️ Nevant', desglac: '🔥 Desglaçat' })[k] || esc(k));
     const att = g.attacks || {}, natt = Object.values(att).reduce((a, b) => a + b, 0), pa = g.personal.filter(q => q.a != null).length;
     const detail = !open ? '' : `
       <ul class="tasks" style="margin-top:10px">
@@ -1073,7 +1140,7 @@ function todayCard() {
   const told = (A.story || []).filter(s => s.told).length, total = (A.story || []).length;
   const item = (e, html, btn) => `<li><span class="rn">${e}</span><div>${html}${btn ? `<div class="row" style="margin-top:6px">${btn}</div>` : ''}</div></li>`;
   const items = [
-    A.nevada ? item('❄️', `<b>El pessebre està glaçat.</b> ${A.nevada.photos} de ${A.nevada.need} fotos calentes. Es fon sol a les ${new Date(A.nevada.until).toLocaleTimeString('ca', { hour: '2-digit', minute: '2-digit' })}.`, `<button class="btn sm ghost" data-act="thaw">${armed === 'thaw' ? 'Segur?' : 'Desglaça’l ara'}</button>`) : '',
+    A.nevada ? item('❄️', `<b>El pessebre està glaçat.</b> ${A.nevada.photos} de ${A.nevada.need} fotos aprovades. Es fon sol a les ${new Date(A.nevada.until).toLocaleTimeString('ca', { hour: '2-digit', minute: '2-digit' })}.${thawQueue.list.length ? `<br><b>📷 ${thawQueue.list.length === 1 ? 'Una foto espera' : `${thawQueue.list.length} fotos esperen`} el teu vistiplau.</b> Si l’aproves, es publica i compta.${thawQueueHTML()}` : ''}`, `<button class="btn sm ghost" data-act="thaw">${armed === 'thaw' ? 'Segur?' : 'Desglaça’l ara'}</button>`) : '',
     reqs ? item('🙋', `<b>${reqs === 1 ? 'Una figura vol' : `${reqs} figures volen`} fer una pregunta personal.</b>`, '<button class="btn sm" data-act="asec" data-k="preguntes">Mira-ho</button>') : '',
     lq && behind.length ? item('⏰', `<b>${lq.answers} de ${A.players.length}</b> han contestat «${esc(lq.q)}». ${behind.length === 1 ? 'Falta' : 'Falten'}: ${behind.map(p => esc(ntfName(p))).join(', ')}.`, '<button class="btn sm ghost" data-act="ntf-behind">📣 Recorda-ho</button>') : '',
     nextS ? item('📜', `<b>Capítol ${told + 1} de ${total}</b>${nextS.unlock && UNLOCKS[nextS.unlock] ? ` · ${UNLOCKS[nextS.unlock].e} ${esc(UNLOCKS[nextS.unlock].l)}` : ''}<br><span class="small">${esc(nextS.text)}</span>`, `<button class="btn sm" data-act="story-tell" data-id="${nextS.id}">${armed === 'story' + nextS.id ? 'Segur?' : 'Explica’l ara'}</button>`) : item('📜', 'Ja has explicat tota la història.'),
@@ -1322,7 +1389,7 @@ document.addEventListener('change', async e => {
   if (t.dataset.pick) { orderPick[t.dataset.pick] = t.value; if (!t.value) delete orderPick[t.dataset.pick]; LS.set('orderPick', orderPick); t.blur(); return; }
   if (t.dataset.act === 'guess' && t.value) act('pes_guess', { p_token: token, p_player: t.value }, 'Aposta guardada.');
   if (t.dataset.act === 'cphoto' && t.files?.[0]) { try { const url = await photoDataUrl(t.files[0]); await act('pes_contest_photo', { p_token: token, p_photo: url }, 'Foto enviada al concurs!'); } catch { toast('No s’ha pogut llegir la foto.'); } }
-  if (t.dataset.act === 'tphoto' && t.files?.[0]) { try { const url = await photoDataUrl(t.files[0]); const r = await act('pes_thaw_photo', { p_token: token, p_photo: url }); if (r) toast(r.thawed ? 'La teva foto ha acabat de fondre la neu! 🔥' : 'Foto calenta enviada! La neu es comença a fondre. 🔥'); } catch { toast('No s’ha pogut llegir la foto.'); } }
+  if (t.dataset.act === 'tphoto' && t.files?.[0]) { try { const url = await photoDataUrl(t.files[0]); const r = await act('pes_thaw_photo', { p_token: token, p_photo: url }); if (r) toast('Foto enviada! Ara el Caganer ha de dir si és prou calenta. 👀'); } catch { toast('No s’ha pogut llegir la foto.'); } }
   if (t.dataset.act === 'rescue' && t.files?.[0]) { try { const url = await photoDataUrl(t.files[0]); await act('pes_rescue', { p_token: token, p_photo: url }, 'Foto enviada! Ara vota el grup.'); } catch { toast('No s’ha pogut llegir la foto.'); } }
 });
 async function sendAnswer(q, a) {
@@ -1337,9 +1404,10 @@ document.addEventListener('click', async e => {
   const id = t.dataset.id, f = t.dataset.fig;
   switch (t.dataset.act) {
     case 'retry': load(true); break;
-    case 'bola': if (arm('bola' + f)) act('pes_snowball', { p_token: token, p_figure: f }, 'PLAF! Bola de neu llançada. ❄️'); break;
+    case 'bola': if (arm('bola' + f)) { throwBall(document.querySelector(`.mini-f[data-act="bola"][data-fig="${f}"]`)); await act('pes_snowball', { p_token: token, p_figure: f }, 'PLAF! Bola de neu llançada. ❄️'); } break;
     case 'thaw': if (arm('thaw')) act('pes_admin_thaw', { p_admin: admin }, 'Pessebre desglaçat!'); break;
-    case 'demo-tphoto': { const r = await act('pes_thaw_photo', { p_token: token, p_photo: demoPhoto('Tassa de xocolata desfeta') }); if (r) toast(r.thawed ? 'La teva foto ha acabat de fondre la neu! 🔥' : 'Foto calenta enviada! 🔥'); break; }
+    case 'demo-tphoto': { const r = await act('pes_thaw_photo', { p_token: token, p_photo: demoPhoto('Tassa de xocolata desfeta') }); if (r) toast('Foto enviada! Ara el Caganer ha de dir si és prou calenta. 👀'); break; }
+    case 'tq-ok': case 'tq-no': { const ok = t.dataset.act === 'tq-ok'; act('pes_admin_thaw_review', { p_admin: admin, p_id: +id, p_ok: ok }, ok ? 'Foto aprovada i publicada! 🔥' : 'Foto rebutjada. En podrà enviar una altra.'); break; }
     case 'cvote': act('pes_contest_vote', { p_token: token, p_photo: +id }, 'Vot comptat!'); break;
     case 'demo-cphoto': act('pes_contest_photo', { p_token: token, p_photo: demoPhoto('Mitjó amb barret (foto de prova)') }, 'Foto enviada al concurs!'); break;
     case 'contest-next': if (arm('contest-next')) act('pes_admin_contest_next', { p_admin: admin }, A.contest?.status === 'fotos' ? 'Ara toca votar!' : 'Concurs tancat!'); break;
