@@ -19,6 +19,7 @@ const ERR = {
   POCS: 'Calen com a mínim 3 persones.', FALTEN_FIGURES: 'Encara hi ha qui no ha triat la seva figura.', FALTEN_TRIES: 'Encara hi ha qui no ha triat a cegues.',
   NO_ADMIN: 'No ets l’organitzador.', GLACAT: 'El pessebre està glaçat! Espera que es desglaci.', JA_BOLA: 'Ja has llançat la teva bola de neu.', JA_HI_HA_CONCURS: 'Ja hi ha un concurs en marxa.', POQUES_FOTOS: 'Calen com a mínim dues fotos per poder votar.', LA_TEVA_FOTO: 'La teva foto no te la pots votar, espavilat!', NOMES_ROBAR: 'El tron del concurs només serveix per robar una pregunta.',
   CALEN_OPCIONS: 'Posa com a mínim dues opcions, una per línia.', JA_TE_RESPOSTES: 'Ja l’ha respost algú: no es pot canviar.',
+  JA_TRAEIX: 'Aquesta figura ja està traint algú. Primer s’ha d’aturar.', MASSA_AVIAT: 'Encara no: la traïció ha de durar com a mínim 24 hores.',
   JA_TEMPTAT: 'Ja l’estàs temptant: espera que es decideixi.', SENSE_ALIATS: 'Ara mateix aquesta figura no pot trair ningú. Prova-ho quan tingui més aliats.',
   JA_EXPLICAT: 'Aquest capítol ja l’ha explicat el Caganer.', SENSE_AVISOS: 'Primer activa els avisos en aquest mòbil.', JA_ACABAT: 'El joc ja s’ha acabat.', JA_LLANCADA: 'Aquesta pregunta ja està llançada.', JA_TE_TRON: 'Algú ja seu al tron d’aquesta pregunta.',
 };
@@ -261,7 +262,7 @@ function action() {
   if (pq.length) { const q = pq[0]; return { kind: 'pregunta', pose: q.kind === 'veu' ? 'caganer-radio' : 'caganer-riu', html: questionUI(q, pq.length) }; }
   if (me.throne && !me.throne.used && !neu()) return { kind: 'tron', priv: true, pose: 'caganer-tron', html: putadaUI() };
   const tp = S.temptation;
-  if (tp) return { kind: 'aliats', priv: true, pose: 'caganer-tron', html: `<b>🐍 Psst… tinc un tracte per a tu.</b> Si traeixes un aliat, et regalo <b>una pregunta de sí o no</b>. Durant 24 hores, les pistes que veurà de la figura que tu investigues seran <b>falses</b>. Després diré que hi ha hagut una traïció, però no qui ha estat… fins al dia del sopar.<div class="chips">${tp.options.map(f => `<button class="chip" data-act="betray" data-id="${tp.id}" data-fig="${esc(f)}">${armed === 'betray' + f ? 'Segur? Toca de nou' : `🐍 Traeix ${esc(figl(f))}`}</button>`).join('')}<button class="chip" data-act="betray-no" data-id="${tp.id}">😇 No, sóc legal</button></div>` };
+  if (tp) return { kind: 'aliats', priv: true, pose: 'caganer-tron', html: `<b>🐍 Psst… tinc un tracte per a tu.</b> Si traeixes un aliat, et regalo <b>una pregunta de sí o no</b>. Les pistes que veurà de la figura que tu investigues seran <b>falses</b> fins que ho aturis (com a mínim, 24 hores). Quan s’acabi diré que hi ha hagut una traïció, però no qui ha estat… fins al dia del sopar.<div class="chips">${tp.options.map(f => `<button class="chip" data-act="betray" data-id="${tp.id}" data-fig="${esc(f)}">${armed === 'betray' + f ? 'Segur? Toca de nou' : `🐍 Traeix ${esc(figl(f))}`}</button>`).join('')}<button class="chip" data-act="betray-no" data-id="${tp.id}">😇 No, sóc legal</button></div>` };
   const ct = S.contest;
   if (ct?.status === 'fotos' && !ct.sent && playing()) return { kind: 'concurs', pose: 'caganer-riu', html: `<b>🏆 Concurs del tron!</b> Qui faci la millor foto seurà al meu tron i podrà robar una pregunta a qui vulgui. El repte:<p class="order">${esc(ct.text)}</p><p class="hint">⚠️ Que no se’t vegi la cara ni res que et delati: les fotos es voten sense saber de qui són.</p>${contestPhotoBtn()}` };
   if (ct?.status === 'vota' && ct.myVote == null && contestPhotos.list.some(p => !p.mine)) return { kind: 'concurs', pose: 'caganer-riu', html: `<b>🏆 A votar!</b> Tria la foto que millor fa el repte «${esc(ct.text)}». No saps de qui és cap, i la teva no la pots votar.${contestGrid()}` };
@@ -462,13 +463,20 @@ function jo() {
 // Aliats: cadascú tria amb quines figures fa equip (màxim 2). No sabeu qui sou, però parleu lliurement
 // i veus les pistes de la figura que investiga el teu aliat. Si és la teva… ja saps qui et fa el regal.
 const MAX_ALLIES = 2;
+// Si estàs traint algú: des de quan i, passades 24 hores, el botó per aturar-ho
+function betrayCard() {
+  const b = S.betraying; if (!b) return ''; const end = new Date(+new Date(b.since) + 864e5);
+  return `<div class="card"><h3>🐍 Estàs traint ${esc(figl(b.figure))}</h3><p class="small muted">Veu pistes falses (va començar ${ago(b.since)}). Quan ho aturis, tornarà a veure les bones i el Caganer anunciarà que hi ha hagut una traïció, sense dir qui ha estat.</p>${end <= Date.now()
+    ? `<button class="btn sm" data-act="betray-stop">${armed === 'betray-stop' ? 'Segur? Toca de nou' : 'Atura la traïció'}</button>`
+    : `<p class="small">La podràs aturar a partir de ${esc(end.toLocaleString('ca', { weekday: 'long', hour: '2-digit', minute: '2-digit' }))}.</p>`}</div>`;
+}
 function aliats() {
   const live = playing(), acc = S.alliances.filter(a => a.status === 'accepted'), inc = S.alliances.filter(a => a.status === 'pending' && !a.mine), out = S.alliances.filter(a => a.status === 'pending' && a.mine);
   const taken = new Set(S.alliances.map(a => a.other)), full = acc.length + out.length >= MAX_ALLIES;
   const theirs = a => a.targetFigure && S.figures.find(f => f.figure === a.targetFigure);
   return `<h2>Aliats</h2>
   ${caganer('caganer-riu', `Fes equip amb ${MAX_ALLIES === 2 ? 'una o dues figures' : 'altres figures'}. No sabeu qui sou… però <b>veuràs les pistes de la figura que investiga el teu aliat</b>, i ell les de la teva. Tria bé: si encertes qui et fa el regal, hi veuràs la teva pròpia cara. 👀`, 'aliats', true)}
-  ${inc.map(a => `<div class="card"><p><b>${esc(fig(a.other).name)}</b> vol ser el teu aliat.</p><div class="row"><button class="btn sm" data-act="ally-yes" data-id="${a.id}">Accepta</button><button class="btn sm ghost" data-act="ally-no" data-id="${a.id}">No</button></div></div>`).join('')}
+  ${betrayCard()}${inc.map(a => `<div class="card"><p><b>${esc(fig(a.other).name)}</b> vol ser el teu aliat.</p><div class="row"><button class="btn sm" data-act="ally-yes" data-id="${a.id}">Accepta</button><button class="btn sm ghost" data-act="ally-no" data-id="${a.id}">No</button></div></div>`).join('')}
   ${acc.map(a => { const f = theirs(a), mine = f && f.figure === S.me.figure;
     return `<div class="card"><h3>${img(a.other, 'av')} ${esc(fig(a.other).name)}</h3><div class="chat">${a.msgs.map(m => `<div class="msg ${m.me ? 'me' : ''}">${esc(m.body)}</div>`).join('') || '<p class="small muted">Encara no us heu dit res.</p>'}</div>
     ${live && neu() ? '<p class="small muted">❄️ Els missatges s’han glaçat pel camí. Quan es desglaci el pessebre us podreu tornar a escriure.</p>' : live ? `<form class="row" data-form="say" data-id="${a.id}"><input name="body" maxlength="600" required placeholder="Escriu-li" style="flex:1" aria-label="Missatge"><button class="btn sm">Envia</button></form>` : ''}</div>
@@ -1100,11 +1108,12 @@ function featuresCard() {
     <ul class="toggles">${Object.entries(FEATURES).map(([k, f]) => `<li><div><b>${f.e} ${esc(f.title)}</b><br><span class="small muted">${esc(f.text)}</span></div>
       <button class="switch ${F[k] ? 'on' : ''}" data-act="feat" data-k="${k}" data-on="${F[k] ? '' : '1'}" role="switch" aria-checked="${!!F[k]}" aria-label="${esc(f.title)}"><span></span></button></li>`).join('')}</ul></div>`;
 }
-// Traïdors: l'organitzador tria a qui tempta el Caganer, tants cops com vulgui. Mai no sap si ha acceptat.
+// Traïdors: l'organitzador tria a qui tempta el Caganer, tants cops com vulgui. Veu qui està traint (no pas a qui) i ho pot aturar.
 function temptCard() {
   if (!unlocked('aliats')) return '';
-  return `<div class="card"><h3>🐍 Tempta un traïdor</h3><p class="small muted">Tria una figura i el Caganer li oferirà, en secret, una pregunta de sí o no a canvi de trair un aliat: durant 24 hores, l’aliat veurà pistes falses. Ho pots fer tantes vegades com vulguis. Tu no sabràs si accepta: quan s’acabi, el Caganer anunciarà la traïció a tothom, sense dir qui ha estat.</p>
-    <div class="minigrid">${A.players.filter(p => p.figure).map(p => `<button class="mini-f" data-act="tempt" data-id="${p.id}" ${p.tempted ? 'disabled' : ''}>${img(p.figure)}<span>${p.tempted ? '🤔 S’ho pensa' : armed === 'tempt' + p.id ? 'Segur?' : esc(fig(p.figure).name)}</span></button>`).join('')}</div></div>`;
+  return `<div class="card"><h3>🐍 Tempta un traïdor</h3><p class="small muted">Tria una figura i el Caganer li oferirà, en secret, una pregunta de sí o no a canvi de trair un aliat: l’aliat veurà pistes falses fins que el traïdor ho aturi (passades 24 hores) o ho aturis tu. Ho pots fer tantes vegades com vulguis. Quan s’acabi, el Caganer anunciarà la traïció a tothom, sense dir qui ha estat.</p>
+    ${A.betrayals?.length ? `<h4>Traïcions en marxa</h4>${A.betrayals.map(b => `<div class="row" style="align-items:center;margin-bottom:8px">${img(b.figure, 'av')}<span style="flex:1"><b>${esc(fig(b.figure).name)}</b><br><span class="small muted">${ago(b.since)}</span></span><button class="btn sm ghost" data-act="tempt-stop" data-id="${b.id}">${armed === 'tempt-stop' + b.id ? 'Segur?' : 'Atura-la'}</button></div>`).join('')}<p class="small muted">No et dic a qui traeixen: podries ser tu.</p>` : ''}
+    <div class="minigrid">${A.players.filter(p => p.figure).map(p => `<button class="mini-f" data-act="tempt" data-id="${p.id}" ${p.tempted || A.betrayals?.some(b => b.figure === p.figure) ? 'disabled' : ''}>${img(p.figure)}<span>${p.tempted ? '🤔 S’ho pensa' : A.betrayals?.some(b => b.figure === p.figure) ? '🐍 Traint' : armed === 'tempt' + p.id ? 'Segur?' : esc(fig(p.figure).name)}</span></button>`).join('')}</div></div>`;
 }
 function askAdminCard() {
   return `<div class="card"><h3>❓ Preguntes personals</h3><p class="small muted">Una pregunta de sí o no a la figura que cadascú ha triat. «Obre una pregunta per a tothom» en suma una a cadascú, i se la poden guardar per més endavant. També pots decidir tu quan algú en demana una (si les preguntes personals estan engegades). A la llista de dalt, ❓ diu quantes en té guardades cadascú.</p>
@@ -1323,6 +1332,8 @@ document.addEventListener('click', async e => {
     case 'ally-yes': act('pes_ally_respond', { p_token: token, p_id: +id, p_accept: true }, 'Ara sou aliats!'); break;
     case 'tempt': if (arm('tempt' + id)) act('pes_admin_tempt', { p_admin: admin, p_player: id }, 'Temptació enviada. A veure què fa… 🐍'); break;
     case 'betray': if (arm('betray' + f)) act('pes_betray', { p_token: token, p_id: +id, p_figure: f }, 'Traïció feta! Ja tens la pregunta. 🐍'); break;
+    case 'betray-stop': if (arm('betray-stop')) act('pes_betray_stop', { p_token: token }, 'Traïció aturada. Dissimula. 😇'); break;
+    case 'tempt-stop': if (arm('tempt-stop' + id)) act('pes_admin_betray_stop', { p_admin: admin, p_id: +id }, 'Traïció aturada. El Caganer ja ho ha anunciat.'); break;
     case 'betray-no': act('pes_betray', { p_token: token, p_id: +id, p_figure: null }, 'Quina persona més avorrida. 😇'); break;
     case 'ally-cancel': act('pes_ally_cancel', { p_token: token, p_id: +id }, 'Proposta retirada.'); break;
     case 'ally-no': act('pes_ally_respond', { p_token: token, p_id: +id, p_accept: false }); break;
