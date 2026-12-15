@@ -17,7 +17,7 @@ const ERR = {
   BLOQUEJAT: 'Estàs bloquejat! Supera el repte de rescat.', NO_TRON: 'No ets al tron.', JA_USAT: 'Ja has fet la putada.',
   SENSE_PREGUNTA: 'Ara no tens cap pregunta per fer.', JA_POTS: 'Ja pots fer una pregunta!', JA_DEMANAT: 'Ja ho has demanat. Espera que el Caganer et contesti.', JA_EXISTEIX: 'Ja sou aliats (o ja li ho has proposat).', MASSA_ALIATS: 'Ja has triat tots els aliats que podies.', MASSA_GRAN: 'L’arxiu és massa gran.',
   POCS: 'Calen com a mínim 3 persones.', FALTEN_FIGURES: 'Encara hi ha qui no ha triat la seva figura.', FALTEN_TRIES: 'Encara hi ha qui no ha triat a cegues.',
-  NO_ADMIN: 'No ets l’organitzador.', GLACAT: 'El pessebre està glaçat! Espera que es desglaci.', JA_BOLA: 'Ja has llançat la teva bola de neu.', JA_HI_HA_CONCURS: 'Ja hi ha un concurs en marxa.', POQUES_FOTOS: 'Calen com a mínim dues fotos per poder votar.', LA_TEVA_FOTO: 'La teva foto no te la pots votar, espavilat!', NOMES_ROBAR: 'El tron del concurs només serveix per robar una pregunta.',
+  NO_ADMIN: 'No ets l’organitzador.', SILENCIAT: 'Aquesta aliança està silenciada.', GLACAT: 'El pessebre està glaçat! Espera que es desglaci.', JA_BOLA: 'Ja has llançat la teva bola de neu.', JA_HI_HA_CONCURS: 'Ja hi ha un concurs en marxa.', POQUES_FOTOS: 'Calen com a mínim dues fotos per poder votar.', LA_TEVA_FOTO: 'La teva foto no te la pots votar, espavilat!', NOMES_ROBAR: 'El tron del concurs només serveix per robar una pregunta.',
   CALEN_OPCIONS: 'Posa com a mínim dues opcions, una per línia.', JA_TE_RESPOSTES: 'Ja l’ha respost algú: no es pot canviar.',
   MASSA_AVIAT: 'Encara no: la traïció ha de durar com a mínim 24 hores.', POCS_TRAIDOR: 'Calen com a mínim 4 persones perquè hi hagi traïdors.',
   JA_EXPLICAT: 'Aquest capítol ja l’ha explicat el Caganer.', SENSE_AVISOS: 'Primer activa els avisos en aquest mòbil.', JA_ACABAT: 'El joc ja s’ha acabat.', JA_LLANCADA: 'Aquesta pregunta ja està llançada.', JA_TE_TRON: 'Algú ja seu al tron d’aquesta pregunta.',
@@ -30,7 +30,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(PFX + k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem(PFX + k); } catch {} },
 };
-const FLAGS = ['onboarded', 'askSeen', 'confSeen', 'tab', 'seenFeed', 'seenAlly'];
+const FLAGS = ['onboarded', 'askSeen', 'confSeen', 'tab', 'seenFeed', 'seenAlly', 'seenChats'];
 if (SIM) { FLAGS.forEach(k => LS.del(k)); LS.set('token', SIM.token(DEMO_I)); LS.set('admin', DEMO_I === 0 ? 'demo-admin' : null); }
 else if (qs.get('t')) { LS.set('token', qs.get('t')); if (qs.get('m')) LS.set('admin', qs.get('m')); history.replaceState(null, '', location.pathname); }
 if (!SIM && qs.get('c')) { LS.set('invite', qs.get('c').toUpperCase().slice(0, 5)); history.replaceState(null, '', location.pathname); }
@@ -154,15 +154,16 @@ function renderTabs() {
   if (tab === 'pessebre' && document.visibilityState === 'visible' && last) LS.set('seenFeed', last);
   const seen = LS.get('seenFeed', ''), news = S.feed.filter(f => f.at > seen || (f.vote && !f.vote.isMe && f.vote.mine == null)).length;
   if (navigator.setAppBadge && !SIM) (news ? navigator.setAppBadge(news) : navigator.clearAppBadge()).catch(() => {});
-  const count = { pessebre: news, investiga: playing() ? S.me.askCredits || 0 : 0 }, lastAlly = S.alliances.flatMap(a => a.msgs).filter(m => !m.me).reduce((x, m) => m.at > x ? m.at : x, '');
-  if (tab === 'aliats' && lastAlly) LS.set('seenAlly', lastAlly);
-  const dot = { aliats: lastAlly > LS.get('seenAlly', '') || S.alliances.some(a => a.status === 'pending' && !a.mine) };
+  const count = { pessebre: news, investiga: playing() ? S.me.askCredits || 0 : 0 };
+  const open = tab === 'aliats' && allySec === 'xat' && document.visibilityState === 'visible' && S.alliances.find(a => a.id === allyChat);
+  if (open && chatNew(open)) LS.set('seenChats', { ...LS.get('seenChats', {}), [open.id]: chatLast({ msgs: open.msgs.filter(m => !m.me) }).at });
+  const dot = { aliats: S.alliances.some(chatNew) || S.alliances.some(a => a.status === 'pending' && !a.mine) };
   nav.innerHTML = T.map(([k, l, e]) => `<button data-tab="${k}" ${tab === k ? 'aria-current="page"' : ''}>${count[k] ? `<span class="badge ${k === 'investiga' ? 'q' : ''}">${count[k] > 99 ? '99+' : count[k]}</span>` : dot[k] ? '<span class="pip"></span>' : ''}<span class="ti" aria-hidden="true">${e}</span>${l}</button>`).join('');
 }
 
 // ---------- render ----------
 function render() {
-  const app = $('#app');
+  const app = $('#app'), was = $('.chat.big'), keep = was && was.scrollHeight - was.scrollTop - was.clientHeight > 40 ? was.scrollTop : null;
   document.body.classList.toggle('nevant', !!(S && neu()));
   if (view === 'tutorial') app.innerHTML = tutorial();
   else if (!token) app.innerHTML = welcome();
@@ -177,6 +178,7 @@ function render() {
   if (token && S && isIOS && !standalone && !SIM && !view) app.insertAdjacentHTML('afterbegin', `<div class="card k" style="--k:#3a86ff"><h3>📲 Passa a l’app</h3><p class="small">A l’iPhone només et poden arribar avisos des de l’app instal·lada.</p>
     <ol class="small steps"><li><button class="btn sm" data-act="copylink">Copia el meu enllaç</button></li><li>Toca <b>Compartir</b> → <b>Afegeix a la pantalla d’inici</b>.</li><li>Obre l’app, toca <b>«Ja hi jugo»</b> i enganxa l’enllaç.</li></ol></div>`);
   renderTabs(); renderSheet();
+  const box = $('.chat.big'); if (box) box.scrollTop = keep ?? box.scrollHeight; // el xat, sempre a l'últim missatge (si no n'estaves llegint de vells)
   if (S?.game.status === 'revealed' && !W) loadWrapped();
 }
 
@@ -476,22 +478,50 @@ function allyExtra(a) {
   return `${a.questions?.length ? `<div class="card k" style="--k:${KIND.personal.c}">${kindTag('personal')}<h3>El que li han preguntat</h3>${qaList(a.questions)}</div>` : ''}
   ${a.order ? `<div class="card spy"><h3>🕵️ La seva ordre secreta</h3><p>Aquesta figura ha de fer: <b>${esc(a.order.text)}</b></p>${a.order.done == null ? '' : `<p class="small muted">${a.order.done ? 'Diu que l’ha complerta.' : 'No l’ha complerta!'}</p>`}</div>` : ''}`;
 }
+// Cada aliança és un xat: la pestanya és la llista i, en tocar-ne una, s'hi entra (el xat o el que sap de la seva figura)
+let allyChat = null, allySec = 'xat';
+const chatLast = a => a.msgs[a.msgs.length - 1];
+const chatSeen = a => LS.get('seenChats', {})[a.id] || LS.get('seenAlly', '');
+const chatNew = a => a.status === 'accepted' ? a.msgs.filter(m => !m.me && m.at > chatSeen(a)).length : 0;
+function allyTags(a) {
+  const t = (c, l) => `<span class="atag ${c}">${l}</span>`;
+  return (a.trap ? t('trap', '🐍 L’enganyes') : a.lied ? t('trap', '🐍 T’ha enganyat') : t('', '🤝 Aliat')) + (a.muted ? t('mute', '🔇 Silenciat') : '') + (a.mutedMe ? t('mute', '🔇 T’ha silenciat') : '');
+}
+function chatRow(a) {
+  const m = chatLast(a), n = chatNew(a);
+  return `<button class="ci" data-act="chat-open" data-id="${a.id}">${img(a.other)}<span class="ci-t"><b>${esc(fig(a.other).name)}</b><span class="ci-m">${m ? `${m.me ? 'Tu: ' : ''}${esc(m.body)}` : 'Encara no us heu dit res.'}</span><span class="atags">${allyTags(a)}</span></span><span class="ci-r">${m ? `<small>${ago(m.at)}</small>` : ''}${n ? `<span class="ci-n">${n > 99 ? '99+' : n}</span>` : ''}</span></button>`;
+}
+function chatView(a) {
+  const live = playing(), name = esc(fig(a.other).name), f = a.targetFigure && S.figures.find(x => x.figure === a.targetFigure), mine = f && f.figure === S.me.figure, sec = f ? allySec : 'xat';
+  const write = !live ? '' : a.muted ? `<p class="hint">🔇 <b>Has silenciat aquesta aliança.</b> No us podeu escriure fins que la tornis a activar. ${name} ho veu al seu xat.</p>`
+    : a.mutedMe ? `<p class="hint">🔇 <b>${name} ha silenciat l’aliança.</b> No us podeu escriure fins que la torni a activar.</p>`
+    : neu() ? '<p class="small muted">❄️ Els missatges s’han glaçat pel camí. Quan es desglaci el pessebre us podreu tornar a escriure.</p>'
+    : `<form class="row" data-form="say" data-id="${a.id}"><input name="body" maxlength="600" required placeholder="Escriu-li" style="flex:1" aria-label="Missatge"><button class="btn sm">Envia</button></form>`;
+  return `<div class="chead"><button class="bell" data-act="chat-close" aria-label="Torna als aliats">←</button>${img(a.other)}<div class="ci-t"><h2>${name}</h2><span class="atags">${allyTags(a)}</span></div>
+    ${live ? `<button class="btn sm ghost" data-act="ally-mute" data-id="${a.id}" data-on="${a.muted ? '' : 1}">${a.muted ? '🔔 Activa' : '🔇 Silencia'}</button>` : ''}</div>
+  ${trapNote(a)}
+  ${f ? `<div class="chips"><button class="chip ${sec === 'xat' ? 'on' : ''}" data-act="chat-sec" data-k="xat">💬 Xat</button><button class="chip ${sec === 'pistes' ? 'on' : ''}" data-act="chat-sec" data-k="pistes">🔍 Què investiga</button></div>` : ''}
+  ${sec === 'xat' ? `<div class="card"><div class="chat big">${a.msgs.map(m => `<div class="msg ${m.me ? 'me' : ''}">${esc(m.body)}</div>`).join('') || '<p class="small muted">Encara no us heu dit res.</p>'}</div>${write}</div>`
+    : `<h3 class="sub">🔍 La figura que investiga ${name}</h3>${mine ? caganer('caganer-riu', 'Ep… aquestes pistes et sonen? 😏', null) : ''}<div class="solo">${figCard(f, { tag: mine ? 'Tu!' : 'Del teu aliat' })}</div>${clueList(f)}${allyExtra(a)}`}`;
+}
 function aliats() {
-  const live = playing(), acc = S.alliances.filter(a => a.status === 'accepted'), inc = S.alliances.filter(a => a.status === 'pending' && !a.mine), out = S.alliances.filter(a => a.status === 'pending' && a.mine);
-  const taken = new Set(S.alliances.map(a => a.other)), free = S.me.allySlots - S.me.allyUsed;
+  const live = playing(), by = (x, y) => (chatLast(y)?.at || '').localeCompare(chatLast(x)?.at || '') || y.id - x.id;
+  const acc = S.alliances.filter(a => a.status === 'accepted').sort(by), inc = S.alliances.filter(a => a.status === 'pending' && !a.mine), out = S.alliances.filter(a => a.status === 'pending' && a.mine);
+  const open = acc.find(a => a.id === allyChat); if (open) return chatView(open);
+  allyChat = null;
+  const taken = new Set(S.alliances.map(a => a.other)), free = S.me.allySlots - S.me.allyUsed, good = acc.filter(a => !a.trap), bad = acc.filter(a => a.trap);
   const grid = act => `<div class="minigrid">${S.figures.filter(f => !f.mine && !taken.has(f.figure)).map(f => `<button class="mini-f" data-act="${act}" data-fig="${esc(f.figure)}">${img(f.figure)}<span>${esc(fig(f.figure).name)}</span></button>`).join('')}</div>`;
-  const theirs = a => a.targetFigure && S.figures.find(f => f.figure === a.targetFigure);
+  const help = '<b>Tria un aliat</b>, i accepta els que et triïn a tu. No sabeu qui sou, però veuràs tot el que sap de la figura que investiga (pistes, preguntes de sí o no i ordre secreta), i ell el mateix de la teva. Si hi surt la teva cara, és qui et fa el regal. 👀';
   return `<h2>Aliats</h2>
-  ${caganer('caganer-riu', `<b>Tria un aliat</b>, i accepta els que et triïn a tu. No sabeu qui sou, però veuràs tot el que sap de la figura que investiga (pistes, preguntes de sí o no i ordre secreta), i ell el mateix de la teva. Si hi surt la teva cara, és qui et fa el regal. 👀`, 'aliats', true)}
+  ${acc.length ? '' : caganer('caganer-riu', help, 'aliats', true)}
   ${live && S.hunting ? `<div class="card"><h3>🐍 Tria a qui enganyes${S.hunting > 1 ? ` (${S.hunting})` : ''}</h3><p class="small muted">Li arribarà una proposta normal i corrent. Si l’accepta, es pensarà que investigues una altra figura.</p>${grid('betray-pick')}</div>` : ''}
   ${inc.map(a => `<div class="card"><p><b>${esc(fig(a.other).name)}</b> vol ser el teu aliat.</p><div class="row"><button class="btn sm" data-act="ally-yes" data-id="${a.id}">Accepta</button><button class="btn sm ghost" data-act="ally-no" data-id="${a.id}">No</button></div></div>`).join('')}
-  ${acc.map(a => { const f = theirs(a), mine = f && f.figure === S.me.figure;
-    return `<div class="card"><h3>${img(a.other, 'av')} ${esc(fig(a.other).name)}</h3>${trapNote(a)}<div class="chat">${a.msgs.map(m => `<div class="msg ${m.me ? 'me' : ''}">${esc(m.body)}</div>`).join('') || '<p class="small muted">Encara no us heu dit res.</p>'}</div>
-    ${live && neu() ? '<p class="small muted">❄️ Els missatges s’han glaçat pel camí. Quan es desglaci el pessebre us podreu tornar a escriure.</p>' : live ? `<form class="row" data-form="say" data-id="${a.id}"><input name="body" maxlength="600" required placeholder="Escriu-li" style="flex:1" aria-label="Missatge"><button class="btn sm">Envia</button></form>` : ''}</div>
-    ${f ? `<h3 class="sub">🔍 La figura que investiga ${esc(fig(a.other).name)}</h3>${mine ? caganer('caganer-riu', 'Ep… aquestes pistes et sonen? 😏', null) : ''}<div class="solo">${figCard(f, { tag: mine ? 'Tu!' : 'Del teu aliat' })}</div>${clueList(f)}${allyExtra(a)}` : ''}`; }).join('')}
+  ${good.length ? `<h3 class="sub">🤝 Els teus aliats</h3><div class="clist">${good.map(chatRow).join('')}</div>` : ''}
+  ${bad.length ? `<h3 class="sub">🐍 A qui enganyes</h3><div class="clist">${bad.map(chatRow).join('')}</div>` : ''}
   ${out.length ? `<div class="card"><h3>Esperant resposta</h3>${out.map(a => `<div class="row" style="align-items:center"><span style="flex:1">${esc(fig(a.other).name)}</span><button class="btn sm ghost" data-act="ally-cancel" data-id="${a.id}">Retira la proposta</button></div>`).join('')}</div>` : ''}
   ${live && free > 0 ? `<h3 class="sub">🤝 ${free > 1 ? `Pots triar ${free} aliats` : 'Pots triar un aliat'}</h3>${grid('ally')}<p class="small muted">Toca una figura per proposar-li aliança.</p>` : ''}
-  ${live && free <= 0 ? '<p class="small muted">Ja has triat. Encara pots acceptar qui et triï a tu.</p>' : ''}`;
+  ${live && free <= 0 ? '<p class="small muted">Ja has triat. Encara pots acceptar qui et triï a tu.</p>' : ''}
+  ${acc.length ? `<details class="card"><summary>Com funcionen els aliats?</summary><p class="small">${help}</p></details>` : ''}`;
 }
 function revealHTML() {
   const list = W ? W.players.map(p => ({ figure: p.figure, name: p.name, santa: p.santa, guessed: p.guessed })) : S.reveal;
@@ -1295,7 +1325,7 @@ async function sendAnswer(q, a) {
 
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-tab],[data-view],[data-act]'); if (!t || t.tagName === 'SELECT' || t.tagName === 'INPUT') return;
-  if (t.dataset.tab) { tab = t.dataset.tab; LS.set('tab', tab); sheet = null; render(); scrollTo(0, 0); return; }
+  if (t.dataset.tab) { tab = t.dataset.tab; LS.set('tab', tab); sheet = null; allyChat = null; render(); scrollTo(0, 0); return; }
   if (t.dataset.view) { view = t.dataset.view === 'start' ? null : t.dataset.view; render(); return; }
   const id = t.dataset.id, f = t.dataset.fig;
   switch (t.dataset.act) {
@@ -1359,6 +1389,10 @@ document.addEventListener('click', async e => {
     case 'betray-stop': if (arm('betray-stop' + id)) act('pes_betray_stop', { p_token: token, p_id: +id }, 'Traïció aturada. Corre! 🏃'); break;
     case 'tempt-stop': if (arm('tempt-stop' + id)) act('pes_admin_betray_stop', { p_admin: admin, p_id: +id }, 'Traïció aturada. El Caganer ja ho ha anunciat.'); break;
     case 'betray-no': act('pes_betray', { p_token: token, p_id: +id, p_yes: false }, 'Quina persona més avorrida. 😇'); break;
+    case 'chat-open': allyChat = +id; allySec = 'xat'; render(); scrollTo(0, 0); break;
+    case 'chat-close': allyChat = null; render(); scrollTo(0, 0); break;
+    case 'chat-sec': allySec = t.dataset.k; render(); break;
+    case 'ally-mute': act('pes_ally_mute', { p_token: token, p_id: +id, p_on: !!t.dataset.on }, t.dataset.on ? 'Aliança silenciada. 🔇' : 'Aliança activada de nou. 🔔'); break;
     case 'ally-cancel': act('pes_ally_cancel', { p_token: token, p_id: +id }, 'Proposta retirada.'); break;
     case 'ally-no': act('pes_ally_respond', { p_token: token, p_id: +id, p_accept: false }); break;
     case 'wish-edit': wishEdit = true; render(); break;
@@ -1454,7 +1488,7 @@ if (!SIM && 'serviceWorker' in navigator) {
     go();
   });
 }
-if (SIM) { SIM.subscribe(() => load()); window.addEventListener('message', e => { if (e.data === 'reset') { FLAGS.forEach(k => LS.del(k)); view = 'tutorial'; step = 0; tab = 'pessebre'; sheet = null; putKind = null; recUrl = null; load(true); } }); }
+if (SIM) { SIM.subscribe(() => load()); window.addEventListener('message', e => { if (e.data === 'reset') { FLAGS.forEach(k => LS.del(k)); view = 'tutorial'; step = 0; tab = 'pessebre'; allyChat = null; sheet = null; putKind = null; recUrl = null; load(true); } }); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 setInterval(() => { if (!document.hidden) load(); }, SIM ? 3000 : 10000);
 // quan arriba un avís amb l'app oberta, es refresca de seguida

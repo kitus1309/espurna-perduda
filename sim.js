@@ -232,7 +232,7 @@ export function createSim() {
       }),
       alliances: alliances.filter(a => (a.a === me.id || a.b === me.id) && a.status !== 'declined').map(a => { const o = byId(a.a === me.id ? a.b : a.a);
         const shown = a.status === 'accepted' && g.features.aliats ? allyTarget(a, me) : null, asker = shown && P.find(p => p.target === shown);
-        return { id: a.id, status: a.status, mine: a.a === me.id, other: o.figure, order: shown ? lastOrder(byId(shown)) : null, questions: asker ? questions.filter(q => q.asker === asker.id).map(({ id, q, a }) => ({ id, q, a })) : [], targetFigure: a.status === 'accepted' && g.features.aliats ? byId(allyTarget(a, me))?.figure || null : null,
+        return { id: a.id, status: a.status, mine: a.a === me.id, other: o.figure, muted: !!a.mutes?.has(me.id), mutedMe: !!a.mutes?.has(o.id), order: shown ? lastOrder(byId(shown)) : null, questions: asker ? questions.filter(q => q.asker === asker.id).map(({ id, q, a }) => ({ id, q, a })) : [], targetFigure: a.status === 'accepted' && g.features.aliats ? byId(allyTarget(a, me))?.figure || null : null,
           trap: (b => b && b.traitor === me.id && !b.announced ? { id: b.id, since: b.since ? new Date(b.since).toISOString() : null } : null)(trapOf(a)), lied: (b => b && b.victim === me.id && b.announced ? byId(b.decoy).figure : null)(trapOf(a)),
           msgs: msgs.filter(m => m.al === a.id && a.status === 'accepted').map(m => ({ me: m.from === me.id, body: m.body, at: m.at || '' })) }; }),
       nevada: snowState(me),
@@ -296,8 +296,10 @@ export function createSim() {
     pes_admin_ally_slot: a => { if (g.status !== 'playing' || !g.features.aliats) fail('ENCARA_NO'); (a.p_player ? [byId(a.p_player) || fail('NO_PERMIS')] : P).forEach(p => { p.allySlots++; });
       if (!a.p_player) say('Avui estic generós: tothom pot triar un aliat més. Trieu bé… o trieu malament, que és més divertit.', null, 'aliats'); },
     pes_ally_cancel: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.a === me.id && x.status === 'pending') || fail('NO_PERMIS'); const b = trapOf(al); if (b) b.al = null; al.status = 'declined'; },
-    pes_ally_say: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.status === 'accepted') || fail('NO_PERMIS'); if (!String(a.p_body || '').trim()) fail('BUIT'); if (snowing()) fail('GLACAT'); msgs.push({ al: al.id, from: me.id, at: new Date().toISOString(), body: a.p_body.trim().slice(0, 600) });
-      const other = byId(al.a === me.id ? al.b : al.a); if (other.bot) later(2500, () => msgs.push({ al: al.id, from: other.id, at: new Date().toISOString(), body: pick(['Interessant…', 'Jo diria que és en Dani.', 'Apuntat!', 'No et refiïs del Dimoni Bo.']) })); },
+    // silenciar és com bloquejar: ningú pot escriure fins que qui ho ha fet ho torna a activar
+    pes_ally_mute: a => { const me = byTok(a.p_token), al = alliances.find(x => x.id === a.p_id && x.status === 'accepted' && [x.a, x.b].includes(me.id)) || fail('NO_PERMIS'); al.mutes ??= new Set(); al.mutes[a.p_on ? 'add' : 'delete'](me.id); },
+    pes_ally_say: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.status === 'accepted') || fail('NO_PERMIS'); if (al.mutes?.size) fail('SILENCIAT'); if (!String(a.p_body || '').trim()) fail('BUIT'); if (snowing()) fail('GLACAT'); msgs.push({ al: al.id, from: me.id, at: new Date().toISOString(), body: a.p_body.trim().slice(0, 600) });
+      const other = byId(al.a === me.id ? al.b : al.a); if (other.bot) later(2500, () => al.mutes?.size || msgs.push({ al: al.id, from: other.id, at: new Date().toISOString(), body: pick(['Interessant…', 'Jo diria que és en Dani.', 'Apuntat!', 'No et refiïs del Dimoni Bo.']) })); },
     pes_admin_contest_start: a => {
       if (g.status !== 'playing' || !(g.features.pregunta || g.features.ask)) fail('ENCARA_NO'); if (!String(a.p_text || '').trim()) fail('BUIT'); const c0 = curContest(); if (c0 && ['fotos', 'vota'].includes(c0.status)) fail('JA_HI_HA_CONCURS');
       const c = { id: ++seq, text: a.p_text.trim().slice(0, 300), status: 'fotos', photos: [], votes: [], wins: [], closed: 0 }; contests.push(c);
