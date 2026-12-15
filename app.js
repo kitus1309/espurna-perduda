@@ -324,12 +324,10 @@ function rescueUI() {
 // ---------- Concurs del tron: foto per a un repte, es vota sense saber de qui és, i qui guanya pot robar una pregunta ----------
 let thawPhotos = { key: '', list: [] };
 async function loadThawPhotos() {
-  const n = neu(), d = thawed(), key = n ? `${n.id}:${n.photos}` : d ? `fosa:${d.id}` : '';
+  const n = neu(), key = n ? `${n.id}:${n.photos}` : '';
   if (key === thawPhotos.key) return;
-  thawPhotos = { key, list: key && (d || n.photos) ? await api('pes_thaw_photos', { p_token: token }).catch(() => []) : [] };
+  thawPhotos = { key, list: key && n.photos ? await api('pes_thaw_photos', { p_token: token }).catch(() => []) : [] };
 }
-// un cop desglaçat, les fotos aprovades es veuen un dia més
-const thawed = () => { const d = playing() && !S.nevada && S.game.features?.desglac; return d && new Date(d.until) > Date.now() ? d : null; };
 // fotos calentes que esperen el vistiplau del Caganer (només les veu l'organitzador, i sense saber de qui són)
 let thawQueue = { key: '', list: [] };
 async function loadThawQueue() {
@@ -339,6 +337,19 @@ async function loadThawQueue() {
   thawQueue = list ? { key, list } : { key: '', list: [] };
 }
 const thawQueueHTML = () => thawQueue.list.length ? `<div class="tqueue">${thawQueue.list.map(p => `<div class="tq"><img src="${esc(p.photo)}" alt="Foto per aprovar"><input data-tqmsg="${p.id}" maxlength="120" value="" placeholder="Digues-li alguna cosa…" aria-label="Missatge per a qui ha enviat la foto"><div class="row"><button class="btn sm" data-act="tq-ok" data-id="${p.id}">🔥 Crema!</button><button class="btn sm ghost" data-act="tq-no" data-id="${p.id}">🥶 Això és fred</button></div></div>`).join('')}</div>` : '';
+// Fotos plegades dins d'una notícia (concurs acabat, neu fosa): es baixen només quan algú les obre
+const openAlb = new Set(), albums = {};
+const albumGrid = list => `<div class="cgrid">${[...list].sort((a, b) => (b.votes || 0) - (a.votes || 0)).map(p => `<div class="cph ${p.figure ? 'win' : ''}"><img src="${esc(p.photo)}" alt="Foto"><span>${p.figure ? `🏆 ${esc(fig(p.figure).name)} · ` : ''}${p.votes != null ? `${p.votes} ${p.votes === 1 ? 'vot' : 'vots'}` : ''}${p.mine ? `${p.votes != null ? ' · ' : ''}La teva` : p.votes == null ? '🔥' : ''}</span></div>`).join('')}</div>`;
+const albumBody = id => { const a = albums[id]; return Array.isArray(a) ? albumGrid(a) : `<p class="small muted">${a === 'error' ? 'No s’han pogut carregar. Plega-ho i torna-ho a obrir.' : 'Carregant les fotos…'}</p>`; };
+const albumHTML = f => f.album ? `<details class="alb" data-album="${f.id}" ${openAlb.has(String(f.id)) ? 'open' : ''}><summary>📷 Mira les fotos</summary><div data-albody="${f.id}">${openAlb.has(String(f.id)) ? albumBody(f.id) : ''}</div></details>` : '';
+async function toggleAlbum(el) {
+  const id = el.dataset.album; if (!el.open) { openAlb.delete(id); return; }
+  openAlb.add(id); if (id === 'neu' || albums[id] === 'carrega') return;
+  const paint = () => { const b = document.querySelector(`[data-albody="${id}"]`); if (b) b.innerHTML = albumBody(id); };
+  if (Array.isArray(albums[id])) { if (!el.querySelector('.cgrid')) paint(); return; }
+  albums[id] = 'carrega'; paint();
+  albums[id] = await api('pes_album', { p_token: token, p_feed: +id }).catch(() => 'error'); paint();
+}
 const thawGrid = () => `<div class="cgrid">${thawPhotos.list.map(p => `<div class="cph"><img src="${esc(p.photo)}" alt="Foto calenta"><span>${p.mine ? 'La teva' : '🔥'}</span></div>`).join('')}</div>`;
 
 // ---------- animacions de la nevada ----------
@@ -392,7 +403,6 @@ function throwBall(target) {
   };
 }
 function nevadaCard() {
-  if (thawed() && thawPhotos.list.length) return `<div class="card k" style="--k:#ff8c42">${kindTag('nevada', 'per a tothom')}<h3>🔥 Les fotos que han fos la neu</h3>${thawGrid()}</div>`;
   const n = neu(); if (!n || jailed()) return '';
   const h = Math.max(0, Math.ceil((new Date(n.until) - Date.now()) / 36e5)), left = Math.max(0, n.need - n.photos);
   const ball = `<p class="small"><b>Llança boles de neu</b> a qui vulguis, totes les que vulguis. Ningú no sabrà que has estat tu${n.myBalls ? ` (ja n’has llançat ${n.myBalls})` : ''}:</p><div class="minigrid">${S.figures.filter(f => !f.mine).map(f => `<button class="mini-f" data-act="bola" data-fig="${esc(f.figure)}">${img(f.figure)}<span>${esc(fig(f.figure).name)}</span></button>`).join('')}</div>`;
@@ -403,29 +413,27 @@ function nevadaCard() {
     ${n.mine === 'espera' ? '<p class="hint">👀 El Caganer s’està mirant la teva foto. Si la troba prou calenta, la publicarà i comptarà.</p>' : n.mine === 'no' ? `<p class="hint">🥶 ${n.reply ? `El Caganer diu: <b>«${esc(n.reply)}»</b>` : 'El Caganer diu que la teva foto no és prou calenta.'} Envia’n una altra!</p>` : n.mine === 'ok' ? `<p class="hint">🔥 La teva foto està aprovada. ${n.reply ? `El Caganer diu: <b>«${esc(n.reply)}»</b>` : 'Ben fet!'}</p>` : ''}
     ${n.mine === 'ok' ? '' : `<div class="row"><label class="btn sm">📷 ${n.mine === 'espera' ? 'Canvia la teva foto' : n.mine === 'no' ? 'Envia’n una altra' : 'Envia una foto calenta'}<input type="file" accept="image/*" capture="environment" data-act="tphoto" hidden></label>${SIM ? '<button class="btn sm ghost" data-act="demo-tphoto">Usa una foto de prova</button>' : ''}</div>
     <p class="small muted">Un cafè, una manta, l’estufa, una sopa, la calefacció… Que no se’t vegi la cara. El Caganer la mira abans de publicar-la, i no sap de qui és.</p>`}
-    ${thawPhotos.list.length ? thawGrid() : ''}
+    ${thawPhotos.list.length ? `<details class="alb" data-album="neu" ${openAlb.has('neu') ? 'open' : ''}><summary>📷 Mira les fotos aprovades (${thawPhotos.list.length})</summary>${thawGrid()}</details>` : ''}
     ${ball}</div>`;
 }
 let contestPhotos = { key: '', list: [] };
 async function loadContestPhotos() {
-  const c = S?.contest, key = c && ['vota', 'fet'].includes(c.status) ? `${c.id}:${c.status}` : '';
+  const c = S?.contest, key = c?.status === 'vota' ? `${c.id}:${c.status}` : '';
   if (key === contestPhotos.key) return;
   contestPhotos = { key, list: key ? await api('pes_contest_photos', { p_token: token }).catch(() => []) : [] };
 }
 const demoPhoto = label => 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="280"><rect width="400" height="280" fill="#f3efe6"/><circle cx="200" cy="115" r="62" fill="hsl(${Math.random() * 360 | 0},60%,70%)"/><text x="200" y="265" font-size="18" text-anchor="middle" font-family="sans-serif">${label}</text></svg>`)));
 const contestPhotoBtn = () => `<div class="row"><label class="btn sm">📷 ${S.contest?.sent ? 'Canvia la foto' : 'Fes la foto'}<input type="file" accept="image/*" capture="environment" data-act="cphoto" hidden></label>${SIM ? '<button class="btn sm ghost" data-act="demo-cphoto">Usa una foto de prova</button>' : ''}</div>`;
 function contestGrid() {
-  const c = S.contest, done = c.status === 'fet', list = done ? [...contestPhotos.list].sort((a, b) => b.votes - a.votes) : contestPhotos.list;
-  return `<div class="cgrid">${list.map(p => `<button class="cph ${c.myVote === p.id ? 'on' : ''} ${p.figure ? 'win' : ''}" ${done || p.mine ? 'disabled' : `data-act="cvote" data-id="${p.id}"`}>
-    <img src="${esc(p.photo)}" alt="Foto del concurs"><span>${done ? `${p.figure ? `🏆 ${esc(fig(p.figure).name)} · ` : ''}${p.votes} ${p.votes === 1 ? 'vot' : 'vots'}` : p.mine ? 'La teva' : c.myVote === p.id ? '✓ El teu vot' : 'Vota-la'}</span></button>`).join('')}</div>`;
+  const c = S.contest, list = contestPhotos.list;
+  return `<div class="cgrid">${list.map(p => `<button class="cph ${c.myVote === p.id ? 'on' : ''}" ${p.mine ? 'disabled' : `data-act="cvote" data-id="${p.id}"`}>
+    <img src="${esc(p.photo)}" alt="Foto del concurs"><span>${p.mine ? 'La teva' : c.myVote === p.id ? '✓ El teu vot' : 'Vota-la'}</span></button>`).join('')}</div>`;
 }
 function contestCard(inBubble) {
-  const c = S.contest; if (!c || (jailed() && c.status !== 'fet')) return '';
+  const c = S.contest; if (!c || c.status === 'fet' || jailed()) return ''; // acabat: les fotos són plegades a la notícia del resultat
   const head = `<div class="card k" style="--k:${KIND.concurs.c}">${kindTag('concurs')}<h3>🏆 Concurs del tron</h3><p class="order">${esc(c.text)}</p>`;
   if (c.status === 'fotos') return inBubble ? '' : `${head}<p class="small">${c.sent ? '✓ La teva foto ja hi és.' : 'Encara no has enviat la teva foto.'} De moment n’hi ha ${c.photos}. Quan l’organitzador ho digui, es vota.</p>${playing() ? contestPhotoBtn() : ''}</div>`;
-  if (c.status === 'vota') return inBubble ? '' : `${head}<p class="small">${c.myVote != null ? 'Ja has votat. Pots canviar el vot fins que es tanqui.' : 'Tria la millor foto. La teva no la pots votar.'}</p>${contestGrid()}</div>`;
-  // acabat: plegat a sota de les notícies (abans es quedava a dalt de tot dos dies)
-  return `<details class="card k" style="--k:${KIND.concurs.c}"><summary>🏆 Resultats del concurs${c.won ? ' · <b>has guanyat!</b>' : ''}</summary><p class="order">${esc(c.text)}</p><p class="small">${c.won ? 'Seus al tron i pots robar una pregunta.' : 'Així han quedat les fotos:'}</p>${contestGrid()}</details>`;
+  return inBubble ? '' : `${head}<p class="small">${c.myVote != null ? 'Ja has votat. Pots canviar el vot fins que es tanqui.' : 'Tria la millor foto. La teva no la pots votar.'}</p>${contestGrid()}</div>`;
 }
 function contestAdminCard() {
   if (!playing()) return '';
@@ -448,7 +456,7 @@ function feedHTML(shown) {
   // cada votació surt un sol cop: a la bombolla del Caganer o, si no, a la notícia més recent
   // (l'atac i la foto són dues notícies que apunten a la mateixa votació)
   const done = new Set([shown]);
-  return S.feed.length ? `<div class="card"><h3>El Caganer informa</h3>${S.feed.slice(0, 20).map(f => { const k = feedKind(f); return `<div class="post k" style="--k:${KIND[k].c}">${kindTag(k)}${esc(f.text)}${f.vote && !done.has(f.vote.attack) && done.add(f.vote.attack) ? `<div class="vote"><img src="${esc(f.vote.photo)}" alt="Foto del repte"><span class="small">${esc(f.vote.rescat)} · ${voteLeft(f.vote)}</span>
+  return S.feed.length ? `<div class="card"><h3>El Caganer informa</h3>${S.feed.filter((f, i) => i < 20 || f.album).map(f => { const k = feedKind(f); return `<div class="post k" style="--k:${KIND[k].c}">${kindTag(k)}${esc(f.text)}${albumHTML(f)}${f.vote && !done.has(f.vote.attack) && done.add(f.vote.attack) ? `<div class="vote"><img src="${esc(f.vote.photo)}" alt="Foto del repte"><span class="small">${esc(f.vote.rescat)} · ${voteLeft(f.vote)}</span>
       ${f.vote.isMe || jailed() ? `<span class="small">Vots: ${f.vote.yes} sí · ${f.vote.no} no</span>` : `<div class="chips"><button class="chip ${f.vote.mine === true ? 'on' : ''}" data-act="vote" data-id="${f.vote.attack}" data-y="1">👍 Lliure (${f.vote.yes})</button><button class="chip ${f.vote.mine === false ? 'on' : ''}" data-act="vote" data-id="${f.vote.attack}" data-y="0">👎 Que repeteixi (${f.vote.no})</button></div>`}</div>` : ''}</div>`; }).join('')}</div>` : '';
 }
 
@@ -463,9 +471,8 @@ function pessebre() {
     <button class="duo-f" data-tab="jo">${img(S.me.figure)}<span><small>Tu ets</small><b>${esc(fig(S.me.figure).name)}</b><small>Com et veuen →</small></span></button>
   </div>
   ${nevadaCard()}
-  ${S.contest?.status === 'fet' ? '' : contestCard(a?.kind === 'concurs')}
+  ${contestCard(a?.kind === 'concurs')}
   ${feedHTML(a?.vote) || '<div class="card"><h3>El Caganer informa</h3><p class="small muted" style="margin:0">Encara no ha passat res. De moment…</p></div>'}
-  ${S.contest?.status === 'fet' ? contestCard() : ''}
   <details class="card"><summary>Què hi ha obert ara</summary><ul class="unlocks"><li class="on"><span class="rn">👑</span><div><b>El Tron del Caganer</b><br><span class="small muted">Qui respon primer una pregunta pot fer una putada.</span></div></li>${Object.entries(FEATURES).map(([k, u]) => `<li class="${unlocked(k) ? 'on' : ''}"><span class="rn">${u.e}</span><div><b>${esc(u.title)}</b>${unlocked(k) ? '' : ' <span class="small muted">· encara no</span>'}<br><span class="small muted">${esc(u.text)}</span></div></li>`).join('')}</ul></details>
   <button class="btn ghost wide" data-act="tut-open">Com es juga?</button>
   ${setupCard()}`;
@@ -1375,7 +1382,7 @@ document.addEventListener('submit', async e => {
   } catch (err) { toast(err.message); } finally { delete f.dataset.busy; f.querySelectorAll('button').forEach(b => { b.disabled = false; }); }
 });
 // recorda si el banc de preguntes és obert, perquè no es plegui sol en refrescar
-document.addEventListener('toggle', e => { if (e.target.matches?.('[data-qbank]')) qbankOpen = e.target.open; }, true);
+document.addEventListener('toggle', e => { if (e.target.matches?.('[data-qbank]')) qbankOpen = e.target.open; else if (e.target.matches?.('[data-album]')) toggleAlbum(e.target); }, true);
 document.addEventListener('input', e => {
   const k = e.target.dataset?.ntf; if (k !== 't' && k !== 'b') return;
   ntf[k] = e.target.value; const p = $('#ntf-prev'); if (p) p.innerHTML = ntfPreview();

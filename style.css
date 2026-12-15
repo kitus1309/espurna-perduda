@@ -204,6 +204,10 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .tqueue{display:grid;gap:10px;margin:10px 0}.tq{background:#0003;border-radius:14px;padding:8px}
 .tq img{display:block;width:100%;max-height:300px;object-fit:contain;border-radius:10px;margin-bottom:8px}
 .tq input{width:100%;margin-bottom:8px}
+/* fotos plegades dins d'una notícia */
+.alb{margin-top:8px}.alb>summary{width:fit-content;padding:0 14px;min-height:40px;border-radius:99px;background:#ffffff14;font-size:14px;list-style:none}
+.alb>summary::-webkit-details-marker{display:none}.alb>summary::after{content:'▾';margin-left:8px;transition:transform .2s}.alb[open]>summary::after{transform:rotate(180deg)}
+.alb .cph{cursor:default}
 /* pantalla completa: comença a nevar, bola rebuda, desglaç */
 #bigfx{position:fixed;inset:0;z-index:70;pointer-events:none;overflow:hidden;display:grid;place-items:center}
 #bigfx b{position:relative;text-align:center;font:800 clamp(44px,15vw,96px)/1 Grandstander;color:#fff;text-shadow:0 5px 0 #14213f,0 0 34px #14213f;animation:fxtxt var(--len,3.4s) cubic-bezier(.2,1.5,.4,1) both}

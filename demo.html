@@ -171,7 +171,7 @@ const SCENES = {
     ['En Biel vota la millor foto. <b>No sap de qui és cap</b>, i la seva surt marcada «La teva» i no la pot votar.', async () => { await tab(1, 'pessebre'); top(1); await tap(1, '.cph[data-act="cvote"]'); await show(1, '.cgrid'); }],
     ['Els robots voten (aquí els faig votar la foto d’en Biel). L’Anna tanca la votació: <b>qui té més vots seu al tron</b>. Si hi ha empat, hi seuen tots.', async () => { SIM.contestFavor(1); await sl(800); await adm('mes'); await tap(0, '[data-act="contest-next"]'); await tap(0, '[data-act="contest-next"]'); await tab(1, 'pessebre'); top(1); }],
     ['En Biel ha guanyat! Però aquest tron <b>només serveix per robar una pregunta</b>. Tria a qui: si en té, se la queda; si no, mans buides.', async () => { await tap(1, `[data-act="victim"][data-fig="${SIM.figOf(0)}"]`); top(1); }],
-    ['A les notícies surt qui ha guanyat i, sota, les fotos amb els vots. <i>Fi de l’escena.</i>', async () => { await show(1, '.cgrid'); }],
+    ['A les notícies surt qui ha guanyat, i a la mateixa notícia hi ha <b>📷 Mira les fotos</b>: s’obre i s’hi veuen totes amb els vots. <i>Fi de l’escena.</i>', async () => { await tap(1, '.post .alb summary'); await sl(600); await show(1, '.post .alb'); }],
   ] },
   tron: { title: '👑 Com funciona el tron', steps: [
     ['Preparo una partida ja començada. En aquesta escena els robots no responen, perquè en Biel guanyi el tron.', async () => { await startGame(); SIM.quiet(true); }],
