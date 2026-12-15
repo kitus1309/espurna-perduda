@@ -1112,11 +1112,17 @@ function featuresCard() {
 // Aliats i traïdors: l'organitzador tempta qui vol (tants cops com vulgui, també la mateixa figura) o regala aliats de més.
 // Veu qui està traint (no pas a qui) i ho pot aturar.
 let allyMode = 'tempt';
+// Qui ha triat aliat, qui espera resposta i qui encara no (mai a qui han triat)
+function allyStatus() {
+  const ps = A.players.filter(p => p.figure && p.allyUsed != null), row = (t, l) => l.length ? `<h4>${t} (${l.length})</h4><div class="minigrid">${l.map(p => `<div class="mini-f" style="cursor:default">${img(p.figure)}<span>${esc(fig(p.figure).name)}${p.allySlots > 1 ? `<br>${p.allyUsed} de ${p.allySlots}` : ''}</span></div>`).join('')}</div>` : '';
+  return row('⏳ Encara no han triat', ps.filter(p => !p.allyUsed)) + row('💌 Esperen resposta', ps.filter(p => p.allyUsed && p.allyUsed === p.allyWait)) + row('✅ Ja tenen l’aliat que han triat', ps.filter(p => p.allyUsed > p.allyWait));
+}
 function temptCard() {
   if (!unlocked('aliats')) return '';
   const n = p => (A.betrayals || []).filter(b => b.figure === p.figure).length, tempt = allyMode === 'tempt';
   const sub = p => tempt ? [p.tempted && `🤔${p.tempted}`, p.hunting && `🔍${p.hunting}`, n(p) && `🐍${n(p)}`].filter(Boolean).join(' ') : `🤝${p.allySlots}`;
   return `<div class="card"><h3>🤝 Aliats i traïdors</h3><p class="small muted">Cadascú tria un aliat. Si algú n’ha de tenir més, l’hi has de donar tu.</p>
+    ${allyStatus()}<h4>Què vols fer?</h4>
     <div class="chips"><button class="chip ${tempt ? 'on' : ''}" data-act="ally-mode" data-k="tempt">🐍 Tempta</button><button class="chip ${tempt ? '' : 'on'}" data-act="ally-mode" data-k="slot">🤝 Regala un aliat</button></div>
     <p class="small muted">${tempt ? 'Ofereix a una figura un aliat més a canvi d’enganyar-lo: li ensenyarà una figura falsa des del primer moment. Cada temptació és una víctima nova, i en pots enviar més d’una a la mateixa figura. 🤔 s’ho pensa · 🔍 busca víctima · 🐍 està traint.' : '<b>Toca la figura a qui vols regalar un aliat més</b>, sense trampa. Només ho sabrà ella. El número és quants en pot triar.'}</p>
     <div class="minigrid">${A.players.filter(p => p.figure).map(p => `<button class="mini-f" data-act="${tempt ? 'tempt' : 'slot'}" data-id="${p.id}">${img(p.figure)}<span>${armed === (tempt ? 'tempt' : 'slot') + p.id ? 'Segur?' : esc(fig(p.figure).name)}${sub(p) ? `<br>${sub(p)}` : ''}</span></button>`).join('')}</div>
