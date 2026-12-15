@@ -49,6 +49,8 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('o
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const playing = () => S?.game.status === 'playing';
+// a la garjola: mentre es juga, qui està bloquejat només pot fer el repte de rescat (i omplir la carta o tocar els avisos)
+const jailed = () => playing() && !!S.me.blocked;
 // les funcions que l'organitzador ha engegat (pregunta, aliats, carta, aposta)
 const unlocked = k => playing() && !!S.game.features?.[k];
 // «Roba una pregunta» i el concurs només quan hi ha preguntes de sí o no: finestreta oberta o pregunta regalada a tothom
@@ -152,12 +154,12 @@ function renderTabs() {
   // globus com al WhatsApp: notícies del Caganer que encara no has vist (i votacions pendents)
   const last = S.feed.reduce((m, f) => f.at > m ? f.at : m, '');
   if (tab === 'pessebre' && document.visibilityState === 'visible' && last) LS.set('seenFeed', last);
-  const seen = LS.get('seenFeed', ''), news = S.feed.filter(f => f.at > seen || (f.vote && !f.vote.isMe && f.vote.mine == null)).length;
+  const seen = LS.get('seenFeed', ''), news = S.feed.filter(f => f.at > seen || (f.vote && !jailed() && !f.vote.isMe && f.vote.mine == null)).length;
   if (navigator.setAppBadge && !SIM) (news ? navigator.setAppBadge(news) : navigator.clearAppBadge()).catch(() => {});
-  const count = { pessebre: news, investiga: playing() ? S.me.askCredits || 0 : 0 };
-  const open = tab === 'aliats' && allySec === 'xat' && document.visibilityState === 'visible' && S.alliances.find(a => a.id === allyChat);
+  const count = { pessebre: news, investiga: playing() && !jailed() ? S.me.askCredits || 0 : 0 };
+  const open = !jailed() && tab === 'aliats' && allySec === 'xat' && document.visibilityState === 'visible' && S.alliances.find(a => a.id === allyChat);
   if (open && chatNew(open)) LS.set('seenChats', { ...LS.get('seenChats', {}), [open.id]: chatLast({ msgs: open.msgs.filter(m => !m.me) }).at });
-  const dot = { aliats: S.alliances.some(chatNew) || S.alliances.some(a => a.status === 'pending' && !a.mine) };
+  const dot = { aliats: !jailed() && (S.alliances.some(chatNew) || S.alliances.some(a => a.status === 'pending' && !a.mine)) };
   nav.innerHTML = T.map(([k, l, e]) => `<button data-tab="${k}" ${tab === k ? 'aria-current="page"' : ''}>${count[k] ? `<span class="badge ${k === 'investiga' ? 'q' : ''}">${count[k] > 99 ? '99+' : count[k]}</span>` : dot[k] ? '<span class="pip"></span>' : ''}<span class="ti" aria-hidden="true">${e}</span>${l}</button>`).join('');
 }
 
@@ -258,7 +260,7 @@ function action() {
   const me = S.me;
   if (S.game.status === 'revealed') return null;
   if (S.game.status === 'confirmed') return { kind: 'info', priv: true, pose: 'caganer-riu', html: `Fas el regal a <b>${esc(S.confirm?.name)}</b>. ${daysLeft() > 0 ? `Queden ${daysLeft()} dies per al sopar: mou el cul i compra-li alguna cosa decent.` : ''}${me.wish ? '' : '<br><button class="btn sm" data-tab="jo">Omple la teva carta</button>'}` };
-  if (me.blocked) return { kind: 'vota', priv: true, pose: 'caganer-tron', html: rescueUI() };
+  if (jailed()) return { kind: 'vota', priv: true, pose: 'caganer-tron', html: rescueUI() };
   const pq = pendingQs();
   if (pq.length) { const q = pq[0]; return { kind: 'pregunta', pose: q.kind === 'veu' ? 'caganer-radio' : 'caganer-riu', html: questionUI(q, pq.length) }; }
   if (me.throne && !me.throne.used && !neu()) return { kind: 'tron', priv: true, pose: 'caganer-tron', html: putadaUI() };
@@ -303,7 +305,8 @@ function putadaUI() {
 }
 // «queden 5 h» fins a l'hora límit de la votació (24 h des de la foto)
 const voteLeft = v => { if (!v.deadline) return ''; const m = Math.max(0, Math.round((new Date(v.deadline) - Date.now()) / 6e4)); return m >= 60 ? `queden ${Math.round(m / 60)} h` : `queden ${m} min`; };
-const votesNeeded = () => Math.floor((S.game.players - 1) / 2) + 1;
+// els bloquejats no voten, així que tampoc no compten (la figura que es vota també ho està)
+const votesNeeded = () => Math.floor((playing() ? S.figures.filter(f => !f.blocked).length : S.game.players - 1) / 2) + 1;
 function voteUI(v) {
   return `<b>🗳️ A votar!</b> ${esc(fig(v.figure).name)} ha fet el repte per sortir de la garjola:<p class="order">${esc(v.rescat)}</p>
     <img class="vphoto" src="${esc(v.photo)}" alt="Foto del repte">
@@ -325,7 +328,7 @@ async function loadThawPhotos() {
   thawPhotos = { key, list: key && n.photos ? await api('pes_thaw_photos', { p_token: token }).catch(() => []) : [] };
 }
 function nevadaCard() {
-  const n = neu(); if (!n) return '';
+  const n = neu(); if (!n || jailed()) return '';
   const h = Math.max(0, Math.ceil((new Date(n.until) - Date.now()) / 36e5)), left = Math.max(0, n.need - n.photos);
   const ball = n.myBall ? `<p class="small">⛄ Ja has llançat la teva bola de neu a <b>${esc(figl(n.myBall))}</b>. Ningú no sabrà que has estat tu.</p>`
     : `<p class="small"><b>Llança una bola de neu</b> a qui vulguis (només una, i ningú no sabrà que has estat tu):</p><div class="minigrid">${S.figures.filter(f => !f.mine).map(f => `<button class="mini-f" data-act="bola" data-fig="${esc(f.figure)}">${img(f.figure)}<span>${armed === 'bola' + f.figure ? 'Toca de nou' : esc(fig(f.figure).name)}</span></button>`).join('')}</div>`;
@@ -351,7 +354,7 @@ function contestGrid() {
     <img src="${esc(p.photo)}" alt="Foto del concurs"><span>${done ? `${p.figure ? `🏆 ${esc(fig(p.figure).name)} · ` : ''}${p.votes} ${p.votes === 1 ? 'vot' : 'vots'}` : p.mine ? 'La teva' : c.myVote === p.id ? '✓ El teu vot' : 'Vota-la'}</span></button>`).join('')}</div>`;
 }
 function contestCard(inBubble) {
-  const c = S.contest; if (!c) return '';
+  const c = S.contest; if (!c || (jailed() && c.status !== 'fet')) return '';
   const head = `<div class="card k" style="--k:${KIND.concurs.c}">${kindTag('concurs')}<h3>🏆 Concurs del tron</h3><p class="order">${esc(c.text)}</p>`;
   if (c.status === 'fotos') return inBubble ? '' : `${head}<p class="small">${c.sent ? '✓ La teva foto ja hi és.' : 'Encara no has enviat la teva foto.'} De moment n’hi ha ${c.photos}. Quan l’organitzador ho digui, es vota.</p>${playing() ? contestPhotoBtn() : ''}</div>`;
   if (c.status === 'vota') return inBubble ? '' : `${head}<p class="small">${c.myVote != null ? 'Ja has votat. Pots canviar el vot fins que es tanqui.' : 'Tria la millor foto. La teva no la pots votar.'}</p>${contestGrid()}</div>`;
@@ -380,7 +383,7 @@ function feedHTML(shown) {
   // (l'atac i la foto són dues notícies que apunten a la mateixa votació)
   const done = new Set([shown]);
   return S.feed.length ? `<div class="card"><h3>El Caganer informa</h3>${S.feed.slice(0, 20).map(f => { const k = feedKind(f); return `<div class="post k" style="--k:${KIND[k].c}">${kindTag(k)}${esc(f.text)}${f.vote && !done.has(f.vote.attack) && done.add(f.vote.attack) ? `<div class="vote"><img src="${esc(f.vote.photo)}" alt="Foto del repte"><span class="small">${esc(f.vote.rescat)} · ${voteLeft(f.vote)}</span>
-      ${f.vote.isMe ? `<span class="small">Vots: ${f.vote.yes} sí · ${f.vote.no} no</span>` : `<div class="chips"><button class="chip ${f.vote.mine === true ? 'on' : ''}" data-act="vote" data-id="${f.vote.attack}" data-y="1">👍 Lliure (${f.vote.yes})</button><button class="chip ${f.vote.mine === false ? 'on' : ''}" data-act="vote" data-id="${f.vote.attack}" data-y="0">👎 Que repeteixi (${f.vote.no})</button></div>`}</div>` : ''}</div>`; }).join('')}</div>` : '';
+      ${f.vote.isMe || jailed() ? `<span class="small">Vots: ${f.vote.yes} sí · ${f.vote.no} no</span>` : `<div class="chips"><button class="chip ${f.vote.mine === true ? 'on' : ''}" data-act="vote" data-id="${f.vote.attack}" data-y="1">👍 Lliure (${f.vote.yes})</button><button class="chip ${f.vote.mine === false ? 'on' : ''}" data-act="vote" data-id="${f.vote.attack}" data-y="0">👎 Que repeteixi (${f.vote.no})</button></div>`}</div>` : ''}</div>`; }).join('')}</div>` : '';
 }
 
 function pessebre() {
@@ -416,7 +419,7 @@ function clueList(f) {
 function investiga() {
   const f = S.figures.find(x => x.figure === S.me.targetFigure), inv = S.investiga || {};
   if (!f) return '';
-  if (S.me.blocked) return caganer('caganer-tron', rescueUI());
+  if (jailed()) return caganer('caganer-tron', rescueUI(), 'vota', true);
   return `<h2>Investiga</h2><p class="muted">Has triat aquesta figura. Qui s'hi amaga és a qui faràs el regal.</p>
   <div class="solo">${figCard(f, { tag: 'La teva' })}</div>
   ${S.confirm ? `<div class="who"><span class="muted">S'hi amaga</span><div class="name">${esc(S.confirm.name)}</div><div class="wishcard">${wishView(parseWish(S.confirm.wish))}</div></div>` : ''}
@@ -458,6 +461,7 @@ function wishForm(w) {
 function jo() {
   const f = S.figures.find(x => x.mine), w = parseWish(S.me.wish) || {}, me = S.me;
   return `<h2>La meva figura</h2><p class="muted">Així et veu qui t'ha triat: la figura, totes les pistes que has donat i el que t'ha preguntat.</p>
+  ${jailed() ? caganer('caganer-tron', rescueUI(), 'vota', true) : ''}
   <div class="solo">${figCard(f, { tag: 'Tu' })}</div>
   ${clueList(f)}
   ${me.order ? `<div class="card spy"><h3>🕵️ La teva ordre secreta</h3><p>Has de fer: <b>${esc(me.order.text)}</b></p><p class="small muted">${me.order.done == null ? 'Qui t’ha triat (i els seus aliats) també la sap: et vigilarà a la propera quedada. Fes-la sense que es noti massa!' : me.order.done ? 'Complerta!' : 'No complerta: caca al cap!'}</p></div>` : ''}
@@ -505,6 +509,7 @@ function chatView(a) {
     : `<h3 class="sub">🔍 La figura que investiga ${name}</h3>${mine ? caganer('caganer-riu', 'Ep… aquestes pistes et sonen? 😏', null) : ''}<div class="solo">${figCard(f, { tag: mine ? 'Tu!' : 'Del teu aliat' })}</div>${clueList(f)}${allyExtra(a)}`}`;
 }
 function aliats() {
+  if (jailed()) return `<h2>Aliats</h2>${caganer('caganer-tron', rescueUI(), 'vota', true)}<p class="small muted">Des de la garjola no pots parlar amb els aliats, ni triar-ne, ni enganyar ningú. Quan surtis ho trobaràs tot aquí.</p>`;
   const live = playing(), by = (x, y) => (chatLast(y)?.at || '').localeCompare(chatLast(x)?.at || '') || y.id - x.id;
   const acc = S.alliances.filter(a => a.status === 'accepted').sort(by), inc = S.alliances.filter(a => a.status === 'pending' && !a.mine), out = S.alliances.filter(a => a.status === 'pending' && a.mine);
   const open = acc.find(a => a.id === allyChat); if (open) return chatView(open);

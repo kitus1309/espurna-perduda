@@ -170,7 +170,7 @@ export const ORDRES = [
 
 // Putades del Tron
 export const PUTADES = [
-  { id: 'bloqueig', e: '🔒', title: 'Bloqueig', text: 'No podrà contestar ni mirar pistes fins que superi un repte de rescat.' },
+  { id: 'bloqueig', e: '🔒', title: 'Bloqueig', text: 'No podrà fer res (ni contestar, ni investigar, ni parlar amb els aliats) fins que superi un repte de rescat.' },
   { id: 'rumor', e: '🗣️', title: 'Rumor fals', text: 'Escriu un rumor que sortirà al costat de la seva figura.' },
   { id: 'esquirol', e: '🐿️', title: 'Veu d’esquirol', text: 'Els seus àudios sonaran amb veu d’esquirol durant 24 hores.' },
   { id: 'caca', e: '💩', title: 'Caca al cap', text: 'Perquè sí. Durant 24 hores.' },

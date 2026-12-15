@@ -84,6 +84,7 @@ export function createSim() {
   function botPutada(b) {
     later(2500, () => {
       if (!thrones.some(t => t.player === b.id && !t.used)) return;
+      if (blocked(b)) return botPutada(b); // ja la farà quan surti
       const v = gentle ? pick(P.filter(x => x.bot && x.id !== b.id)) : Math.random() < 0.6 ? P[Math.floor(Math.random() * 2)] : pick(P.filter(x => x.id !== b.id));
       doPutada(b, pick(gentle ? ['caca', 'rumor', 'esquirol'] : ['bloqueig', 'caca', 'rumor', 'esquirol']), v.figure, pick(['Diuen que plora amb els anuncis de torrons', 'Diuen que no es dutxa en vacances', 'Diuen que és fan secreta de Rosalía']));
     });
@@ -92,20 +93,20 @@ export function createSim() {
   function botRequest() { later(5000, () => { const b = P.find(p => p.bot); if (!b.askCredits && !askReqs.some(x => x.player === b.id && x.status === 'pending')) askReqs.push({ id: ++seq, player: b.id, status: 'pending', reply: null }); }); }
   function botsAsk() {
     P.filter(p => p.bot && p.askCredits > 0).forEach((b, i) => later(4000 + i * 1200, () => {
-      if (b.askCredits < 1) return; b.askCredits--;
+      if (b.askCredits < 1 || blocked(b)) return; b.askCredits--;
       questions.push({ id: ++seq, asker: b.id, q: pick(['Portes ulleres?', 'Ets de Ribes de tota la vida?', 'Tens germans?', 'Fas esport?', 'Has viscut fora?']), a: null });
     }));
   }
   // robots responen preguntes, voten i accepten aliances
   setInterval(() => {
     let ch = false;
-    questions.filter(q => !q.a && byId(byId(q.asker)?.target)?.bot).forEach(q => { q.a = pick(['Sí', 'No', 'Potser']); ch = true; });
+    questions.filter(q => !q.a && byId(byId(q.asker)?.target)?.bot && !blocked(byId(byId(q.asker).target))).forEach(q => { q.a = pick(['Sí', 'No', 'Potser']); ch = true; });
     if (closeVotes()) ch = true;
     // els robots voten a poc a poc (un cada ~8 s, després de 12 s) perquè es vegi la votació
     attacks.filter(a => a.kind === 'bloqueig' && a.status === 'active' && a.photo).forEach(a => {
       a.ph0 ||= Date.now(); const age = Date.now() - a.ph0;
       if (age < 12000 || Date.now() - (a.lastBot || 0) < 8000) return;
-      P.filter(p => p.bot && p.id !== a.target && !votes.some(v => v.attack === a.id && v.player === p.id)).slice(0, 1).forEach(p => { a.lastBot = Date.now(); doVote(p, a.id, Math.random() > 0.15); ch = true; });
+      P.filter(p => p.bot && !blocked(p) && p.id !== a.target && !votes.some(v => v.attack === a.id && v.player === p.id)).slice(0, 1).forEach(p => { a.lastBot = Date.now(); doVote(p, a.id, Math.random() > 0.15); ch = true; });
     });
     // robots bloquejats envien la foto del repte
     attacks.filter(a => a.kind === 'bloqueig' && a.status === 'active' && !a.photo && byId(a.target).bot && Date.now() - (a.t0 ||= Date.now()) > 6000).forEach(a => {
@@ -113,7 +114,7 @@ export function createSim() {
       a.photo = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="260"><rect width="400" height="260" fill="#f3efe6"/><circle cx="200" cy="110" r="60" fill="#e8c4a0"/><path d="M140 140 q60 90 120 0 q-10 60 -60 70 q-50 -10 -60 -70z" fill="#fff"/><text x="200" y="240" font-size="18" text-anchor="middle" font-family="sans-serif">Foto del repte (simulació)</text></svg>`)));
       say(`${fig(byId(a.target).figure).name} ha enviat la foto del repte. Voteu si l’allibereu!`, a.id); ch = true;
     });
-    alliances.filter(a => a.status === 'pending' && byId(a.b).bot).forEach(a => { respond(a, true); msgs.push({ al: a.id, from: a.b, at: new Date().toISOString(), body: `Fet! Jo sospito ${['de la Castanyera', 'del Forner', 'de la Pastora', 'del Dimoni Bo'].find(x => !x.includes(fig(byId(a.b).figure).name.split(' ').slice(-1)[0])) || 'de tothom'}, i tu?` }); ch = true; });
+    alliances.filter(a => a.status === 'pending' && byId(a.b).bot && !blocked(byId(a.b))).forEach(a => { respond(a, true); msgs.push({ al: a.id, from: a.b, at: new Date().toISOString(), body: `Fet! Jo sospito ${['de la Castanyera', 'del Forner', 'de la Pastora', 'del Dimoni Bo'].find(x => !x.includes(fig(byId(a.b).figure).name.split(' ').slice(-1)[0])) || 'de tothom'}, i tu?` }); ch = true; });
     if (ch) changed();
   }, 2500);
 
@@ -165,7 +166,7 @@ export function createSim() {
     const a = attacks.find(x => x.id === aid && x.status === 'active' && x.photo);
     if (!a || a.target === me.id) fail('NO_PERMIS');
     votes = votes.filter(v => !(v.attack === aid && v.player === me.id)); votes.push({ attack: aid, player: me.id, yes });
-    const n = P.length - 1, y = votes.filter(v => v.attack === aid && v.yes).length, no = votes.filter(v => v.attack === aid && !v.yes).length;
+    const n = P.filter(p => p.id !== a.target && !(g.status === 'playing' && blocked(p))).length, y = votes.filter(v => v.attack === aid && v.yes).length, no = votes.filter(v => v.attack === aid && !v.yes).length;
     if (y * 2 > n) { a.status = 'resolved'; say(`${fig(byId(a.target).figure).name} queda lliure per votació popular!`); }
     else if (no * 2 >= n) { a.photo = null; a.photoAt = null; votes = votes.filter(v => v.attack !== aid); say(`El grup ha rebutjat la foto de ${figl(byId(a.target).figure)}. A repetir!`); }
   }
@@ -306,12 +307,12 @@ export function createSim() {
     // silenciar és com bloquejar: ningú pot escriure fins que qui ho ha fet ho torna a activar
     pes_ally_mute: a => { const me = byTok(a.p_token), al = alliances.find(x => x.id === a.p_id && x.status === 'accepted' && [x.a, x.b].includes(me.id)) || fail('NO_PERMIS'); al.mutes ??= new Set(); al.mutes[a.p_on ? 'add' : 'delete'](me.id); },
     pes_ally_say: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.status === 'accepted') || fail('NO_PERMIS'); if (al.mutes?.size) fail('SILENCIAT'); if (!String(a.p_body || '').trim()) fail('BUIT'); if (snowing()) fail('GLACAT'); msgs.push({ al: al.id, from: me.id, at: new Date().toISOString(), body: a.p_body.trim().slice(0, 600) });
-      const other = byId(al.a === me.id ? al.b : al.a); if (other.bot) later(2500, () => al.mutes?.size || msgs.push({ al: al.id, from: other.id, at: new Date().toISOString(), body: pick(['Interessant…', 'Jo diria que és en Dani.', 'Apuntat!', 'No et refiïs del Dimoni Bo.']) })); },
+      const other = byId(al.a === me.id ? al.b : al.a); if (other.bot) later(2500, () => al.mutes?.size || blocked(other) || msgs.push({ al: al.id, from: other.id, at: new Date().toISOString(), body: pick(['Interessant…', 'Jo diria que és en Dani.', 'Apuntat!', 'No et refiïs del Dimoni Bo.']) })); },
     pes_admin_contest_start: a => {
       if (g.status !== 'playing' || !(g.features.pregunta || g.features.ask)) fail('ENCARA_NO'); if (!String(a.p_text || '').trim()) fail('BUIT'); const c0 = curContest(); if (c0 && ['fotos', 'vota'].includes(c0.status)) fail('JA_HI_HA_CONCURS');
       const c = { id: ++seq, text: a.p_text.trim().slice(0, 300), status: 'fotos', photos: [], votes: [], wins: [], closed: 0 }; contests.push(c);
       say(`🏆 Concurs del tron! Qui faci la millor foto seurà al meu tron i podrà robar una pregunta a qui vulgui. El repte: «${c.text}»`, null, 'concurs');
-      P.filter(p => p.bot).forEach((b, i) => later(2500 + i * 1500, () => { if (c.status === 'fotos') contestPhoto(b, botPhoto(i)); }));
+      P.filter(p => p.bot).forEach((b, i) => later(2500 + i * 1500, () => { if (c.status === 'fotos' && !blocked(b)) contestPhoto(b, botPhoto(i)); }));
     },
     pes_contest_photo: a => { const p = String(a.p_photo || ''); if (!p.startsWith('data:image/')) fail('BUIT'); contestPhoto(byTok(a.p_token), p); },
     pes_contest_vote: a => contestVote(byTok(a.p_token), a.p_photo),
@@ -323,7 +324,7 @@ export function createSim() {
       if (c.status === 'fotos') {
         if (c.photos.length < 2) fail('POQUES_FOTOS'); c.status = 'vota';
         say('🏆 Concurs del tron: s’han acabat les fotos. A votar! No sabeu de qui és cada foto, i la vostra no la podeu votar.', null, 'concurs');
-        P.filter(p => p.bot).forEach((b, i) => later(3000 + i * 1500, () => { const opts = c.photos.filter(x => x.player !== b.id); if (c.status === 'vota' && opts.length) contestVote(b, pick(opts).id); }));
+        P.filter(p => p.bot).forEach((b, i) => later(3000 + i * 1500, () => { const opts = c.photos.filter(x => x.player !== b.id); if (c.status === 'vota' && opts.length && !blocked(b)) contestVote(b, pick(opts).id); }));
         return;
       }
       c.status = 'fet'; c.closed = Date.now();
@@ -425,12 +426,16 @@ export function createSim() {
     pes_admin_reveal: () => { if (g.status !== 'confirmed') fail('ENCARA_NO'); g.status = 'revealed'; },
   };
 
+  // a la garjola no es pot fer res d'això (pes_answer i pes_ask ja ho miren; la carta, els avisos i el repte de rescat sí que es poden)
+  const NO_JAIL = ['pes_putada', 'pes_snowball', 'pes_thaw_photo', 'pes_vote', 'pes_order_done', 'pes_ask_request', 'pes_reply', 'pes_guess', 'pes_ally_propose', 'pes_ally_respond', 'pes_ally_cancel', 'pes_ally_mute', 'pes_ally_say', 'pes_betray', 'pes_betray_pick', 'pes_betray_stop', 'pes_contest_photo', 'pes_contest_vote'];
+
   return {
     token: i => P[i].token, name: i => P[i].name, preferFig: i => HUMANS[i]?.fig,
     subscribe(f) { subs.add(f); return () => subs.delete(f); },
     reset() { reset(); changed(); },
     async api(fn, args) {
       await new Promise(r => setTimeout(r, 60)); if (!H[fn]) fail('NO_PERMIS');
+      if (NO_JAIL.includes(fn) && g.status === 'playing' && blocked(byTok(args.p_token))) fail('BLOQUEJAT');
       const out = H[fn](args || {});
       if (!['pes_state', 'pes_audio', 'pes_admin_state', 'pes_contest_photos', 'pes_wrapped'].includes(fn)) setTimeout(changed, 0); // només avisa quan canvia alguna cosa
       return out;
