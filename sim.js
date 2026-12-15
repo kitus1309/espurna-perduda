@@ -51,7 +51,7 @@ export function createSim() {
     g = { name: 'La colla (simulació)', code: 'DEMO1', status: 'lobby', features: {}, date: new Date(Date.now() + 25 * 864e5).toISOString().slice(0, 10) };
     P = [...HUMANS.map((h, i) => ({ id: 'h' + i, token: 'h' + i, name: h.name, figure: null, prefer: h.fig, bot: null })),
       ...Object.entries(BOTS).map(([n, b]) => ({ id: 'b' + n, token: 'b' + n, name: n, figure: b.fig, bot: b }))];
-    P.forEach(p => Object.assign(p, { target: null, wish: p.bot ? JSON.stringify({ size: 'M', likes: ['Xocolata', 'Cinema i sèries'], want: 'Una sorpresa', no: 'Colònies' }) : '', guess: null, poop_until: 0, askCredits: 0 }));
+    P.forEach(p => Object.assign(p, { target: null, wish: p.bot ? JSON.stringify({ size: 'M', likes: ['Xocolata', 'Cinema i sèries'], want: 'Una sorpresa', no: 'Colònies' }) : '', guess: null, poop_until: 0, askCredits: 0, allySlots: 1 }));
   }
   reset();
 
@@ -113,7 +113,7 @@ export function createSim() {
       a.photo = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="260"><rect width="400" height="260" fill="#f3efe6"/><circle cx="200" cy="110" r="60" fill="#e8c4a0"/><path d="M140 140 q60 90 120 0 q-10 60 -60 70 q-50 -10 -60 -70z" fill="#fff"/><text x="200" y="240" font-size="18" text-anchor="middle" font-family="sans-serif">Foto del repte (simulació)</text></svg>`)));
       say(`${fig(byId(a.target).figure).name} ha enviat la foto del repte. Voteu si l’allibereu!`, a.id); ch = true;
     });
-    alliances.filter(a => a.status === 'pending' && byId(a.b).bot).forEach(a => { a.status = 'accepted'; msgs.push({ al: a.id, from: a.b, at: new Date().toISOString(), body: `Fet! Jo sospito ${['de la Castanyera', 'del Forner', 'de la Pastora', 'del Dimoni Bo'].find(x => !x.includes(fig(byId(a.b).figure).name.split(' ').slice(-1)[0])) || 'de tothom'}, i tu?` }); ch = true; });
+    alliances.filter(a => a.status === 'pending' && byId(a.b).bot).forEach(a => { respond(a, true); msgs.push({ al: a.id, from: a.b, at: new Date().toISOString(), body: `Fet! Jo sospito ${['de la Castanyera', 'del Forner', 'de la Pastora', 'del Dimoni Bo'].find(x => !x.includes(fig(byId(a.b).figure).name.split(' ').slice(-1)[0])) || 'de tothom'}, i tu?` }); ch = true; });
     if (ch) changed();
   }, 2500);
 
@@ -170,25 +170,33 @@ export function createSim() {
     else if (no * 2 >= n) { a.photo = null; a.photoAt = null; votes = votes.filter(v => v.attack !== aid); say(`El grup ha rebutjat la foto de ${figl(byId(a.target).figure)}. A repetir!`); }
   }
 
-  // aliats: cadascú tria amb qui fa equip (màxim 2); veus les pistes de la figura que investiga cada aliat
-  const MAX_ALLIES = 2;
-  const allyCount = p => alliances.filter(a => ([a.a, a.b].includes(p.id) && a.status === 'accepted') || (a.a === p.id && a.status === 'pending')).length;
-  const allySees = (me, p) => !!g.features.aliats && alliances.some(a => a.status === 'accepted' && [a.a, a.b].includes(me.id) && byId(a.a === me.id ? a.b : a.a).target === p.id);
-  // traïdors: el Caganer tempta algú; si accepta, un aliat seu veu les respostes d'una altra figura fins que ho atura ell (passades 24 h) o l'organitzador
-  const betrayOpts = me => alliances.filter(a => a.status === 'accepted' && [a.a, a.b].includes(me.id)).map(a => byId(a.a === me.id ? a.b : a.a)).filter(o => o.id !== me.target);
-  const clueSrc = (me, p) => { if (g.status === 'revealed' || p.id === me.id || p.id === me.target) return p.id;
-    return betrayals.filter(b => b.status === 'accepted' && b.victim === me.id && (b.until == null || b.until > Date.now()) && byId(b.traitor).target === p.id).at(-1)?.decoy || p.id; };
-  const betraying = p => betrayals.find(b => b.traitor === p.id && b.status === 'accepted' && !b.announced);
-  function betrayCheck() { if (!['lobby', 'picking', 'playing'].includes(g.status)) betrayals.forEach(b => { if (b.status === 'accepted') b.until ??= Date.now(); });
-    const done = betrayals.filter(b => b.status === 'accepted' && !b.announced && b.until != null && b.until <= Date.now()); if (!done.length) return; done.forEach(b => { b.announced = true; });
-    if (g.status !== 'revealed') say('🐍 Hi ha hagut una traïció! Algú ha estat ensenyant pistes falses al seu aliat. No diré ni qui ni a qui… però jo de vosaltres repassaria les pistes. Ara ja tornen a ser les bones.', null, 'aliats'); }
-  function betray(me, id, figure) {
-    const b = betrayals.find(x => x.id === id && x.traitor === me.id && x.status === 'pending') || fail('NO_PERMIS');
-    if (figure == null) { b.status = 'declined'; return; }
-    if (g.status !== 'playing' || !g.features.aliats) fail('ENCARA_NO');
-    const v = betrayOpts(me).find(o => o.figure === figure) || fail('NO_PERMIS'), n = p => answers.filter(a => a.player === p.id).length, worse = p => +(p.id === me.id || p.id === v.target);
-    const d = P.filter(p => p.id !== v.id && p.id !== me.target).sort((x, y) => worse(x) - worse(y) || n(y) - n(x))[0];
-    Object.assign(b, { status: 'accepted', victim: v.id, decoy: d.id, since: Date.now(), until: null }); me.askCredits++;
+  // aliats: cadascú en TRIA un (allySlots) i pot acceptar tots els que el triïn; veus les pistes de la figura que investiga cada aliat
+  // traïdors: cada temptació acceptada és un aliat de més que, des del principi, veu una figura falsa
+  const trapOf = al => betrayals.find(b => b.al === al.id && b.status === 'accepted');
+  const allyCount = p => alliances.filter(a => a.a === p.id && a.status !== 'declined' && !trapOf(a)).length;
+  const allyTarget = (al, me) => { const b = trapOf(al); return b && b.victim === me.id && !b.announced ? b.decoy : byId(al.a === me.id ? al.b : al.a).target; };
+  const allySees = (me, p) => !!g.features.aliats && alliances.some(a => a.status === 'accepted' && [a.a, a.b].includes(me.id) && allyTarget(a, me) === p.id);
+  const allied = (x, y) => alliances.some(a => [a.a, a.b].includes(x.id) && [a.a, a.b].includes(y.id) && a.status !== 'declined');
+  const active = b => b.status === 'accepted' && b.since && !b.announced, hunts = p => betrayals.filter(b => b.traitor === p.id && b.status === 'accepted' && !b.since && !b.al);
+  function betrayCheck() {
+    if (['confirmed', 'revealed'].includes(g.status)) betrayals.forEach(b => { if (active(b)) b.until ??= Date.now(); else if (!b.since) b.status = 'declined'; });
+    betrayals.filter(b => active(b) && b.until != null && b.until <= Date.now()).forEach(b => { b.announced = true;
+      if (g.status !== 'revealed') say('🐍 Hi ha hagut una traïció! Algú ha estat mentint al seu aliat: la figura que li ensenyava no era la que investiga de veritat. No diré qui… però mireu els vostres aliats, que la víctima ja ho pot veure.', null, 'aliats'); });
+  }
+  function propose(me, figure, trap) {
+    if (g.status !== 'playing' || !g.features.aliats) fail('ENCARA_NO'); if (trap && !hunts(me).length) fail('NO_PERMIS');
+    const o = byFig(figure); if (!o || o === me) fail('NO_PERMIS'); if (allied(me, o)) fail('JA_EXISTEIX');
+    if (!trap && allyCount(me) >= me.allySlots) fail('MASSA_ALIATS');
+    const al = { id: ++seq, a: me.id, b: o.id, status: 'pending' }, b = trap && hunts(me)[0]; alliances.push(al); if (b) b.al = al.id;
+    if (o.bot) later(3000, () => { if (al.status === 'pending') { respond(al, true); msgs.push({ al: al.id, from: o.id, at: new Date().toISOString(), body: 'Fet! Tu què en saps?' }); } });
+  }
+  function respond(al, yes) {
+    const b = trapOf(al), v = byId(al.b), t = byId(al.a);
+    if (!yes) { al.status = 'declined'; if (b) b.al = null; return; }
+    if (b) { const n = p => answers.filter(a => a.player === p.id).length, seen = p => +(p.id === v.target || allySees(v, p));
+      const d = P.filter(p => ![v.id, t.id, t.target].includes(p.id)).sort((x, y) => seen(x) - seen(y) || n(y) - n(x))[0];
+      Object.assign(b, { victim: v.id, decoy: d.id, since: Date.now(), until: null }); t.askCredits++; }
+    al.status = 'accepted';
   }
   function lastOrder(p) { const o = orders.filter(o => o.player === p.id).sort((a, b) => b.batch - a.batch)[0]; return o ? { text: o.text, done: o.done ?? null } : null; }
   // concurs del tron: foto per a un repte, es vota sense saber de qui és, i qui guanya seu al tron només per robar
@@ -203,7 +211,7 @@ export function createSim() {
       me: { id: me.id, name: me.name, figure: me.figure, targetFigure: tgt?.figure || null, wish: me.wish, guess: me.guess, poop: poop(me), blocked: blocked(me),
         block: (() => { const a = [...attacks].reverse().find(a => a.target === me.id && a.kind === 'bloqueig' && a.status === 'active'); return a ? { id: a.id, photo: !!a.photo, rescat: a.text } : null; })(),
         throne: (() => { const t = thrones.find(t => t.player === me.id && !t.used); const q = thrones.find(t => t.player === me.id && !t.used && t.qdef != null) || t; return q ? { qdef: q.qdef, used: false, ...(q.only ? { only: q.only } : {}) } : null; })(),
-        askCredits: me.askCredits, notif: { ...(me.notif || {}) }, askReq: req ? { id: req.id, status: req.status, reply: req.reply || null } : null,
+        askCredits: me.askCredits, allySlots: me.allySlots, allyUsed: allyCount(me), notif: { ...(me.notif || {}) }, askReq: req ? { id: req.id, status: req.status, reply: req.reply || null } : null,
         order: lastOrder(me) },
       game: { ...g, players: P.length, withFigure: P.filter(p => p.figure).length, picked: P.filter(p => p.target).length },
       questions: qdefs.filter(q => q.launchedAt).sort((a, b) => a.launchedAt - b.launchedAt || a.id - b.id).map(q => ({ id: q.id, kind: q.kind, q: q.q, opts: q.opts, throne: q.throne })),
@@ -211,7 +219,7 @@ export function createSim() {
         return { figure: p.figure, mine: p.id === me.id, chosen: P.some(x => x.target === p.id), visible: p.id === me.id || p.id === me.target || g.status === 'revealed', allyTarget: allyT, poop: poop(p), blocked: blocked(p),
         rumor: [...attacks].reverse().find(a => a.target === p.id && a.kind === 'rumor')?.text || null,
         squirrel: attacks.some(a => a.target === p.id && a.kind === 'esquirol' && a.t > Date.now() - DAY),
-        answers: vis ? answers.filter(a => a.player === clueSrc(me, p)).map(a => ({ qdef: a.qdef, answer: /^(data|tts):/.test(a.answer) ? 'AUDIO' : a.answer })) : [] }; }),
+        answers: vis ? answers.filter(a => a.player === p.id).map(a => ({ qdef: a.qdef, answer: /^(data|tts):/.test(a.answer) ? 'AUDIO' : a.answer })) : [] }; }),
       myAnswers: answers.filter(a => a.player === me.id).map(a => a.qdef),
       investiga: tgt ? { order: lastOrder(tgt),
         questions: questions.filter(q => q.asker === me.id).map(({ id, q, a }) => ({ id, q, a })) } : null,
@@ -223,11 +231,12 @@ export function createSim() {
         return { id: f.id, text: f.text, at: f.at, kind: f.kind, vote };
       }),
       alliances: alliances.filter(a => (a.a === me.id || a.b === me.id) && a.status !== 'declined').map(a => { const o = byId(a.a === me.id ? a.b : a.a);
-        return { id: a.id, status: a.status, mine: a.a === me.id, other: o.figure, targetFigure: a.status === 'accepted' && g.features.aliats ? byId(o.target)?.figure || null : null,
+        return { id: a.id, status: a.status, mine: a.a === me.id, other: o.figure, targetFigure: a.status === 'accepted' && g.features.aliats ? byId(allyTarget(a, me))?.figure || null : null,
+          trap: (b => b && b.traitor === me.id && !b.announced ? { id: b.id, since: b.since ? new Date(b.since).toISOString() : null } : null)(trapOf(a)), lied: (b => b && b.victim === me.id && b.announced ? byId(b.decoy).figure : null)(trapOf(a)),
           msgs: msgs.filter(m => m.al === a.id && a.status === 'accepted').map(m => ({ me: m.from === me.id, body: m.body, at: m.at || '' })) }; }),
       nevada: snowState(me),
-      temptation: (() => { const b = g.status === 'playing' && g.features.aliats && betrayals.find(x => x.traitor === me.id && x.status === 'pending'); return b ? { id: b.id, options: betrayOpts(me).map(o => o.figure) } : null; })(),
-      betraying: (() => { const b = betraying(me); return b ? { figure: byId(b.victim).figure, since: new Date(b.since).toISOString() } : null; })(),
+      temptation: (() => { const b = g.status === 'playing' && g.features.aliats && betrayals.find(x => x.traitor === me.id && x.status === 'pending'); return b ? { id: b.id } : null; })(),
+      hunting: g.status === 'playing' ? hunts(me).length : 0,
       contest: (() => { const c = curContest(); if (!c || (c.status === 'fet' && c.closed < Date.now() - 2 * DAY)) return null;
         return { id: c.id, text: c.text, status: c.status, sent: c.photos.some(x => x.player === me.id), myVote: c.votes.find(v => v.voter === me.id)?.photo ?? null, photos: c.photos.length, won: c.wins.includes(me.id) }; })(),
       roster: P.filter(p => p.id !== me.id).map(p => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)),
@@ -250,10 +259,10 @@ export function createSim() {
             orders: orders.filter(o => o.player === p.id).sort((x, y) => x.batch - y.batch).map(o => ({ text: o.text, done: o.done ?? null })),
             thrones: thrones.filter(t => t.player === p.id).length, made: cnt(attacks.filter(x => x.from === p.id), 'kind'), got: cnt(attacks.filter(x => x.target === p.id), 'kind'),
             wins: contests.filter(c => c.wins.includes(p.id)).length, allies: alliances.filter(l => l.status === 'accepted' && [l.a, l.b].includes(p.id)).length,
-            msgs: msgs.filter(m => m.from === p.id).length, betrayals: betrayals.filter(b => b.traitor === p.id && b.status === 'accepted').length, balls: 0 }; }),
+            msgs: msgs.filter(m => m.from === p.id).length, betrayals: betrayals.filter(b => b.traitor === p.id && b.status === 'accepted' && b.since).length, balls: 0 }; }),
         totals: { answers: answers.length, audios: answers.filter(x => /^(data|tts):/.test(x.answer)).length, asked: questions.length, attacks: cnt(attacks, 'kind'), msgs: msgs.length,
           photos: contests.reduce((n, c) => n + c.photos.length, 0), contests: contests.filter(c => c.status === 'fet').length, chapters: story.filter(s => s.told).length, feed: feed.length, votes: votes.length, nevades: 0 } }; },
-    pes_audio: a => { const me = byTok(a.p_token), p = byFig(a.p_figure); if (!p || !(p.id === me.id || p.id === me.target || g.status === 'revealed' || allySees(me, p))) fail('NO_PERMIS'); return answers.find(x => x.player === clueSrc(me, p) && x.qdef === a.p_qdef)?.answer || null; },
+    pes_audio: a => { const me = byTok(a.p_token), p = byFig(a.p_figure); if (!p || !(p.id === me.id || p.id === me.target || g.status === 'revealed' || allySees(me, p))) fail('NO_PERMIS'); return answers.find(x => x.player === p.id && x.qdef === a.p_qdef)?.answer || null; },
     pes_pick_own: a => { const me = byTok(a.p_token); if (g.status !== 'lobby') fail('JA_COMENCAT'); if (P.some(p => p.figure === a.p_figure && p.id !== me.id)) fail('FIGURA_AGAFADA'); me.figure = a.p_figure; },
     pes_pick_target: a => { const me = byTok(a.p_token); if (g.status !== 'picking') fail('ENCARA_NO'); if (me.target) fail('JA_TRIADA'); const t = byFig(a.p_figure) || fail('NO_PERMIS'); if (t.id === me.id) fail('LA_TEVA'); if (P.some(p => p.target === t.id)) fail('FIGURA_AGAFADA'); if (!safePick(me, t)) fail('BLOQUEJA_ALTRE'); me.target = t.id; },
     pes_answer: a => { const me = byTok(a.p_token); if (g.status !== 'playing') fail('ENCARA_NO'); if (blocked(me)) fail('BLOQUEJAT');
@@ -274,17 +283,18 @@ export function createSim() {
     pes_ask: a => { const me = byTok(a.p_token); if (g.status !== 'playing') fail('ENCARA_NO'); if (blocked(me)) fail('BLOQUEJAT'); if (me.askCredits < 1) fail('SENSE_PREGUNTA'); if (!String(a.p_q || '').trim()) fail('BUIT'); me.askCredits--; questions.push({ id: ++seq, asker: me.id, q: a.p_q.trim(), a: null }); },
     pes_ask_request: a => { const me = byTok(a.p_token); if (g.status !== 'playing' || !g.features.pregunta) fail('ENCARA_NO'); if (me.askCredits > 0) fail('JA_POTS'); if (askReqs.some(x => x.player === me.id && x.status === 'pending')) fail('JA_DEMANAT'); askReqs.push({ id: ++seq, player: me.id, status: 'pending', reply: null }); },
     pes_reply: a => { const me = byTok(a.p_token); const q = questions.find(x => x.id === a.p_qid); if (!q || byId(q.asker).target !== me.id) fail('NO_PERMIS'); if (q.a) fail('JA_RESPOST'); q.a = a.p_answer; },
-    pes_ally_propose: a => { const me = byTok(a.p_token); if (g.status !== 'playing' || !g.features.aliats) fail('ENCARA_NO'); const o = byFig(a.p_figure) || fail('NO_PERMIS'); if (alliances.some(x => [x.a, x.b].includes(me.id) && [x.a, x.b].includes(o.id) && x.status !== 'declined')) fail('JA_EXISTEIX'); if (allyCount(me) >= MAX_ALLIES) fail('MASSA_ALIATS'); const al = { id: ++seq, a: me.id, b: o.id, status: 'pending' }; alliances.push(al);
-      if (o.bot) later(3000, () => { if (al.status === 'pending') { al.status = 'accepted'; msgs.push({ al: al.id, from: o.id, at: new Date().toISOString(), body: 'Fet! Tu què en saps?' }); } }); },
-    pes_ally_respond: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.b === me.id && x.status === 'pending') || fail('NO_PERMIS'); if (a.p_accept && allyCount(me) >= MAX_ALLIES) fail('MASSA_ALIATS'); al.status = a.p_accept ? 'accepted' : 'declined'; },
-    pes_betray: a => betray(byTok(a.p_token), a.p_id, a.p_figure),
-    pes_betray_stop: a => { const b = betraying(byTok(a.p_token)) || fail('NO_PERMIS'); if (b.since > Date.now() - DAY) fail('MASSA_AVIAT'); b.until = Date.now(); betrayCheck(); },
-    pes_admin_betray_stop: a => { const b = betrayals.find(x => x.id === a.p_id && x.status === 'accepted' && !x.announced) || fail('NO_PERMIS'); b.until = Date.now(); betrayCheck(); },
-    pes_admin_tempt: a => { if (g.status !== 'playing' || !g.features.aliats) fail('ENCARA_NO'); const p = byId(a.p_player) || fail('NO_PERMIS');
-      if (betrayals.some(b => b.traitor === p.id && b.status === 'pending')) fail('JA_TEMPTAT'); if (betraying(p)) fail('JA_TRAEIX'); if (!betrayOpts(p).length) fail('SENSE_ALIATS');
+    pes_ally_propose: a => propose(byTok(a.p_token), a.p_figure, false),
+    pes_ally_respond: a => { const me = byTok(a.p_token); respond(alliances.find(x => x.id === a.p_id && x.b === me.id && x.status === 'pending') || fail('NO_PERMIS'), a.p_accept); },
+    pes_betray: a => { const me = byTok(a.p_token), b = betrayals.find(x => x.id === a.p_id && x.traitor === me.id && x.status === 'pending') || fail('NO_PERMIS'); b.status = a.p_yes ? 'accepted' : 'declined'; },
+    pes_betray_pick: a => propose(byTok(a.p_token), a.p_figure, true),
+    pes_betray_stop: a => { const me = byTok(a.p_token), b = betrayals.find(x => x.id === a.p_id && x.traitor === me.id && active(x)) || fail('NO_PERMIS'); if (b.since > Date.now() - DAY) fail('MASSA_AVIAT'); b.until = Date.now(); betrayCheck(); },
+    pes_admin_betray_stop: a => { const b = betrayals.find(x => x.id === a.p_id && active(x)) || fail('NO_PERMIS'); b.until = Date.now(); betrayCheck(); },
+    pes_admin_tempt: a => { if (g.status !== 'playing' || !g.features.aliats) fail('ENCARA_NO'); const p = byId(a.p_player) || fail('NO_PERMIS'); if (P.length < 4) fail('POCS_TRAIDOR');
       const b = { id: ++seq, traitor: p.id, status: 'pending' }; betrayals.push(b);
-      if (p.bot) later(4000, () => { if (b.status === 'pending' && g.status === 'playing') betray(p, b.id, Math.random() < 0.7 ? betrayOpts(p)[0]?.figure ?? null : null); }); },
-    pes_ally_cancel: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.a === me.id && x.status === 'pending') || fail('NO_PERMIS'); al.status = 'declined'; },
+      if (p.bot) later(4000, () => { if (b.status !== 'pending' || g.status !== 'playing') return; const free = P.filter(o => o !== p && !allied(p, o)); b.status = free.length && Math.random() < 0.8 ? 'accepted' : 'declined'; if (b.status === 'accepted') propose(p, pick(free).figure, true); }); },
+    pes_admin_ally_slot: a => { if (g.status !== 'playing' || !g.features.aliats) fail('ENCARA_NO'); (a.p_player ? [byId(a.p_player) || fail('NO_PERMIS')] : P).forEach(p => { p.allySlots++; });
+      if (!a.p_player) say('Avui estic generós: tothom pot triar un aliat més. Trieu bé… o trieu malament, que és més divertit.', null, 'aliats'); },
+    pes_ally_cancel: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.a === me.id && x.status === 'pending') || fail('NO_PERMIS'); const b = trapOf(al); if (b) b.al = null; al.status = 'declined'; },
     pes_ally_say: a => { const me = byTok(a.p_token); const al = alliances.find(x => x.id === a.p_id && x.status === 'accepted') || fail('NO_PERMIS'); if (!String(a.p_body || '').trim()) fail('BUIT'); if (snowing()) fail('GLACAT'); msgs.push({ al: al.id, from: me.id, at: new Date().toISOString(), body: a.p_body.trim().slice(0, 600) });
       const other = byId(al.a === me.id ? al.b : al.a); if (other.bot) later(2500, () => msgs.push({ al: al.id, from: other.id, at: new Date().toISOString(), body: pick(['Interessant…', 'Jo diria que és en Dani.', 'Apuntat!', 'No et refiïs del Dimoni Bo.']) })); },
     pes_admin_contest_start: a => {
@@ -324,10 +334,10 @@ export function createSim() {
       const last = orders.filter(o => o.batch === batch), launched = qdefs.filter(q => q.launchedAt);
       return { status: g.status, code: g.code, date: g.date, features: { ...g.features }, story: [...story].sort((a, b) => (a.told || Infinity) - (b.told || Infinity) || a.id - b.id).map(s => ({ id: s.id, text: s.text, told: !!s.told, unlock: s.unlock })), launched: launched.length,
         // un cop triades les figures, l'organitzador només veu figures (en ordre alfabètic), mai noms
-        players: (g.status === 'lobby' ? P : [...P].sort((x, y) => fig(x.figure).name.localeCompare(fig(y.figure).name))).map(p => ({ id: p.id, name: g.status === 'lobby' ? p.name : null, figure: g.status === 'lobby' ? null : p.figure, hasFigure: !!p.figure, picked: !!p.target, answered: answers.filter(a => a.player === p.id && launched.some(q => q.id === a.qdef)).length, asked: questions.filter(q => q.asker === p.id).length, askAnswered: questions.filter(q => q.asker === p.id && q.a).length, push: !!p.bot, credits: p.askCredits, tempted: betrayals.some(b => b.traitor === p.id && b.status === 'pending') })),
+        players: (g.status === 'lobby' ? P : [...P].sort((x, y) => fig(x.figure).name.localeCompare(fig(y.figure).name))).map(p => ({ id: p.id, name: g.status === 'lobby' ? p.name : null, figure: g.status === 'lobby' ? null : p.figure, hasFigure: !!p.figure, picked: !!p.target, answered: answers.filter(a => a.player === p.id && launched.some(q => q.id === a.qdef)).length, asked: questions.filter(q => q.asker === p.id).length, askAnswered: questions.filter(q => q.asker === p.id && q.a).length, push: !!p.bot, credits: p.askCredits, tempted: betrayals.filter(b => b.traitor === p.id && b.status === 'pending').length, hunting: betrayals.filter(b => b.traitor === p.id && b.status === 'accepted' && !b.since).length, allySlots: p.allySlots })),
         qdefs: [...qdefs].sort((a, b) => (a.launchedAt || Infinity) - (b.launchedAt || Infinity) || a.id - b.id).map(q => ({ id: q.id, kind: q.kind, q: q.q, opts: q.opts, launched: !!q.launchedAt, throne: q.throne, rescat: q.rescat || null, throneTaken: thrones.some(t => t.qdef === q.id), answers: answers.filter(a => a.qdef === q.id).length })),
         personal: [...questions].reverse().map(q => ({ id: q.id, figure: byId(q.asker).figure, q: q.q, a: q.a || null })),
-        betrayals: betrayals.filter(b => b.status === 'accepted' && !b.announced).map(b => ({ id: b.id, figure: byId(b.traitor).figure, since: new Date(b.since).toISOString() })),
+        betrayals: betrayals.filter(active).map(b => ({ id: b.id, figure: byId(b.traitor).figure, since: new Date(b.since).toISOString() })),
         nevada: snowState(null),
         contest: (() => { const c = curContest(); return c ? { id: c.id, text: c.text, status: c.status, photos: c.photos.length, votes: c.votes.length, winners: c.wins.map(w => byId(w).figure) } : null; })(),
         askReqs: askReqs.filter(r => r.status === 'pending').map(r => ({ id: r.id, figure: byId(r.player).figure })),
@@ -354,7 +364,7 @@ export function createSim() {
     pes_admin_feature: a => {
       if (!['pregunta', 'aliats', 'carta', 'aposta'].includes(a.p_key)) fail('NO_PERMIS'); if (!['playing', 'confirmed'].includes(g.status)) fail('ENCARA_NO');
       const was = !!g.features[a.p_key]; g.features[a.p_key] = !!a.p_on; if (!a.p_on || was) return;
-      say({ pregunta: 'Nou! Ja podeu demanar al Caganer fer una pregunta de sí o no a la figura que vau triar.', aliats: 'Nou! Ja podeu fer aliances (fins a dues). Veureu les pistes de la figura que investiga el vostre aliat… i si hi veieu la vostra cara, ja sabeu qui us fa el regal!', carta: 'Nou! Ja podeu omplir la carta de desitjos.', aposta: 'Nou! Toca apostar: qui s’amaga darrere la figura que vas triar?' }[a.p_key]);
+      say({ pregunta: 'Nou! Ja podeu demanar al Caganer fer una pregunta de sí o no a la figura que vau triar.', aliats: 'Nou! Cadascú pot triar un aliat, i acceptar tots els que el triïn. Veureu les pistes de la figura que investiga… si és que no us menteix. I si hi veieu la vostra cara, ja sabeu qui us fa el regal!', carta: 'Nou! Ja podeu omplir la carta de desitjos.', aposta: 'Nou! Toca apostar: qui s’amaga darrere la figura que vas triar?' }[a.p_key]);
       const bots = P.filter(p => p.bot);
       if (a.p_key === 'aposta') bots.forEach(b => { b.guess = Math.random() < 0.6 ? b.target : pick(P.filter(x => x.id !== b.id)).id; });
       if (a.p_key === 'pregunta') botRequest();
@@ -432,7 +442,7 @@ export function createSim() {
       attacks.push(a); say(`El Caganer ha atacat ${figl(p.figure)}: bloqueig fins que superi un repte!`, a.id); changed(); return null;
     },
     // per a la simulació: fa passar 24 hores a les votacions obertes
-    skipDay() { const open = attacks.filter(a => a.kind === 'bloqueig' && a.status === 'active' && a.photo); open.forEach(a => { a.photoAt -= DAY; a.ph0 -= DAY; }); const tr = betrayals.filter(b => b.status === 'accepted' && !b.announced); tr.forEach(b => { b.since -= DAY; }); closeVotes(); changed(); return open.length + tr.length; },
+    skipDay() { const open = attacks.filter(a => a.kind === 'bloqueig' && a.status === 'active' && a.photo); open.forEach(a => { a.photoAt -= DAY; a.ph0 -= DAY; }); const tr = betrayals.filter(active); tr.forEach(b => { b.since -= DAY; }); closeVotes(); changed(); return open.length + tr.length; },
     secret(i) { const t = byId(P[i].target); return t ? `${fig(t.figure).name} = ${t.name}` : '—'; },
     // per veure el Wrapped: munta d'un cop una partida sencera, ben plena, i gira el pessebre
     demoWrapped() {
