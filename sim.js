@@ -29,7 +29,7 @@ export function createSim() {
   const waiting = () => snow.filter(x => x.kind === 'foto' && x.ok == null);
   const snowState = me => { if (g.features.nevada && !snowing()) thaw('temps'); if (!snowing()) return null; const n = g.features.nevada, mine = snow.filter(x => x.player === me?.id);
     const balls = {}; snow.filter(x => x.kind === 'bola').forEach(x => { balls[x.target] = (balls[x.target] || 0) + 1; });
-    return { id: n.id, until: n.until, need: snowNeed(), photos: snow.filter(x => x.ok).length, mine: (x => !x ? null : x.ok == null ? 'espera' : x.ok ? 'ok' : 'no')(mine.find(x => x.kind === 'foto')), ...(me ? {} : { wait: waiting().length, waitKey: waiting().map(x => x.id).join('-') }), myBalls: mine.filter(x => x.kind === 'bola').length, balls }; };
+    return { id: n.id, until: n.until, need: snowNeed(), photos: snow.filter(x => x.ok).length, mine: (x => !x ? null : x.ok == null ? 'espera' : x.ok ? 'ok' : 'no')(mine.find(x => x.kind === 'foto')), reply: mine.find(x => x.kind === 'foto')?.reply || null, ...(me ? {} : { wait: waiting().length, waitKey: waiting().map(x => x.id).join('-') }), myBalls: mine.filter(x => x.kind === 'bola').length, balls }; };
   // els robots també envien fotos… i algun fa trampa
   const hotPhoto = (e, c) => 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="${c}"/><text x="200" y="265" font-size="190" text-anchor="middle">${e}</text></svg>`)));
   function botsHot() {
@@ -291,7 +291,7 @@ export function createSim() {
       if (snow.some(x => x.player === me.id && x.ok)) fail('FOTO_APROVADA');
       snow = snow.filter(x => !(x.player === me.id && x.kind === 'foto')); snow.push({ id: ++seq, player: me.id, kind: 'foto', photo: a.p_photo, ok: null }); return { thawed: false }; },
     pes_admin_thaw_photos: () => snowing() ? waiting().map(x => ({ id: x.id, photo: x.photo })) : [],
-    pes_admin_thaw_review: a => { if (!snowing()) fail('ENCARA_NO'); const x = waiting().find(x => x.id === a.p_id) || fail('NO_PERMIS'); x.ok = !!a.p_ok;
+    pes_admin_thaw_review: a => { if (!snowing()) fail('ENCARA_NO'); const x = waiting().find(x => x.id === a.p_id) || fail('NO_PERMIS'); x.ok = !!a.p_ok; x.reply = String(a.p_reply || '').trim().slice(0, 120) || null;
       if (snow.filter(x => x.ok).length >= snowNeed()) { thaw('fotos'); return { thawed: true }; } return { thawed: false }; },
     pes_thaw_photos: a => { const me = byTok(a.p_token); return snowing() || g.features.desglac ? snow.filter(x => x.ok).map(x => ({ id: x.id, photo: x.photo, mine: x.player === me.id })) : []; },
     pes_admin_thaw: () => thaw('admin'),

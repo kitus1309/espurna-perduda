@@ -338,7 +338,7 @@ async function loadThawQueue() {
   const list = key ? await api('pes_admin_thaw_photos', { p_admin: admin }).catch(() => null) : [];
   thawQueue = list ? { key, list } : { key: '', list: [] };
 }
-const thawQueueHTML = () => thawQueue.list.length ? `<div class="tqueue">${thawQueue.list.map(p => `<div class="tq"><img src="${esc(p.photo)}" alt="Foto per aprovar"><div class="row"><button class="btn sm" data-act="tq-ok" data-id="${p.id}">🔥 Crema!</button><button class="btn sm ghost" data-act="tq-no" data-id="${p.id}">🥶 Això és fred</button></div></div>`).join('')}</div>` : '';
+const thawQueueHTML = () => thawQueue.list.length ? `<div class="tqueue">${thawQueue.list.map(p => `<div class="tq"><img src="${esc(p.photo)}" alt="Foto per aprovar"><input data-tqmsg="${p.id}" maxlength="120" value="" placeholder="Digues-li alguna cosa…" aria-label="Missatge per a qui ha enviat la foto"><div class="row"><button class="btn sm" data-act="tq-ok" data-id="${p.id}">🔥 Crema!</button><button class="btn sm ghost" data-act="tq-no" data-id="${p.id}">🥶 Això és fred</button></div></div>`).join('')}</div>` : '';
 const thawGrid = () => `<div class="cgrid">${thawPhotos.list.map(p => `<div class="cph"><img src="${esc(p.photo)}" alt="Foto calenta"><span>${p.mine ? 'La teva' : '🔥'}</span></div>`).join('')}</div>`;
 
 // ---------- animacions de la nevada ----------
@@ -400,7 +400,7 @@ function nevadaCard() {
     <p class="small">La neu tapa les pistes, el tron està glaçat${S.me.throne && !S.me.throne.used ? ' (la teva putada t’espera fins que es desglaci)' : ''} i els aliats no es poden escriure. Es fon sol d’aquí ${h <= 1 ? 'menys d’una hora' : `${h} hores`}… o abans, si arriben prou fotos calentes.</p>
     <div class="melt" style="--p:${Math.min(100, n.photos / n.need * 100)}%"><i></i><span>🔥</span></div>
     <p><b>${n.photos} de ${n.need}</b> fotos aprovades${left ? ` · en falten ${left}` : ''}</p>
-    ${n.mine === 'espera' ? '<p class="hint">👀 El Caganer s’està mirant la teva foto. Si la troba prou calenta, la publicarà i comptarà.</p>' : n.mine === 'no' ? '<p class="hint">🥶 El Caganer diu que la teva foto no és prou calenta. Envia’n una altra!</p>' : n.mine === 'ok' ? '<p class="hint">🔥 La teva foto està aprovada. Ben fet!</p>' : ''}
+    ${n.mine === 'espera' ? '<p class="hint">👀 El Caganer s’està mirant la teva foto. Si la troba prou calenta, la publicarà i comptarà.</p>' : n.mine === 'no' ? `<p class="hint">🥶 ${n.reply ? `El Caganer diu: <b>«${esc(n.reply)}»</b>` : 'El Caganer diu que la teva foto no és prou calenta.'} Envia’n una altra!</p>` : n.mine === 'ok' ? `<p class="hint">🔥 La teva foto està aprovada. ${n.reply ? `El Caganer diu: <b>«${esc(n.reply)}»</b>` : 'Ben fet!'}</p>` : ''}
     ${n.mine === 'ok' ? '' : `<div class="row"><label class="btn sm">📷 ${n.mine === 'espera' ? 'Canvia la teva foto' : n.mine === 'no' ? 'Envia’n una altra' : 'Envia una foto calenta'}<input type="file" accept="image/*" capture="environment" data-act="tphoto" hidden></label>${SIM ? '<button class="btn sm ghost" data-act="demo-tphoto">Usa una foto de prova</button>' : ''}</div>
     <p class="small muted">Un cafè, una manta, l’estufa, una sopa, la calefacció… Que no se’t vegi la cara. El Caganer la mira abans de publicar-la, i no sap de qui és.</p>`}
     ${thawPhotos.list.length ? thawGrid() : ''}
@@ -1406,7 +1406,7 @@ document.addEventListener('click', async e => {
     case 'bola': throwBall(t); act('pes_snowball', { p_token: token, p_figure: f }); break;
     case 'thaw': if (arm('thaw')) act('pes_admin_thaw', { p_admin: admin }, 'Pessebre desglaçat!'); break;
     case 'demo-tphoto': { const r = await act('pes_thaw_photo', { p_token: token, p_photo: demoPhoto('Tassa de xocolata desfeta') }); if (r) toast('Foto enviada! Ara el Caganer ha de dir si és prou calenta. 👀'); break; }
-    case 'tq-ok': case 'tq-no': { const ok = t.dataset.act === 'tq-ok'; act('pes_admin_thaw_review', { p_admin: admin, p_id: +id, p_ok: ok }, ok ? 'Foto aprovada i publicada! 🔥' : 'Foto rebutjada. En podrà enviar una altra.'); break; }
+    case 'tq-ok': case 'tq-no': { const ok = t.dataset.act === 'tq-ok', msg = document.querySelector(`[data-tqmsg="${id}"]`)?.value.trim() || null; act('pes_admin_thaw_review', { p_admin: admin, p_id: +id, p_ok: ok, p_reply: msg }, ok ? 'Foto aprovada i publicada! 🔥' : 'Foto rebutjada. En podrà enviar una altra.'); break; }
     case 'cvote': act('pes_contest_vote', { p_token: token, p_photo: +id }, 'Vot comptat!'); break;
     case 'demo-cphoto': act('pes_contest_photo', { p_token: token, p_photo: demoPhoto('Mitjó amb barret (foto de prova)') }, 'Foto enviada al concurs!'); break;
     case 'contest-next': if (arm('contest-next')) act('pes_admin_contest_next', { p_admin: admin }, A.contest?.status === 'fotos' ? 'Ara toca votar!' : 'Concurs tancat!'); break;
