@@ -183,7 +183,7 @@ const SCENES = {
     ['Una altra pregunta: el tron torna a estar en joc.', async () => { await adm('resum'); await tap(0, '[data-act="qlaunch"]'); await tap(0, '[data-act="qlaunch"]'); }],
     ['En Biel torna a respondre el primer i aquest cop tria <b>🗣️ Rumor fals</b>.', async () => { await tab(1, 'pessebre'); top(1); await tap(1, '[data-act="ans"]'); await sl(500); await tap(1, '[data-act="put"][data-k="rumor"]'); }],
     ['Escriu el rumor i tria la víctima.', async () => { await typeIn(1, '#rumor', 'Diuen que plora amb els anuncis de torrons'); await tap(1, `[data-act="victim"][data-fig="${SIM.figOf(0)}"]`); top(1); }],
-    ['El rumor surt <b>al costat de la figura</b> de l’Anna, i el veu tothom que la miri. Les altres putades: <b>🔒 bloqueig</b> (no pots jugar fins que el grup aprova la teva foto-repte; prova el botó «Prova una votació») i <b>🐿️ veu d’esquirol</b> (els teus àudios sonen aguts 24 h). Una persona no pot guanyar el tron més de 2 cops seguits, i a cada pregunta l’Anna pot treure el tron. <i>Fi de l’escena.</i>', async () => { await tab(0, 'jo'); top(0); }],
+    ['El rumor surt <b>al costat de la figura</b> de l’Anna, i el veu tothom que la miri. Les altres putades: <b>🔒 bloqueig</b> (no pots jugar fins que el grup aprova la teva foto-repte; prova el botó «Prova una votació») i <b>🐿️ veu d’esquirol</b> (els teus àudios sonen aguts 24 h). Una mateixa persona pot guanyar el tron tants cops com vulgui, i a cada pregunta l’Anna pot treure el tron. <i>Fi de l’escena.</i>', async () => { await tab(0, 'jo'); top(0); }],
   ] },
   ordres: { title: '🕵️ Com funcionen les ordres secretes', steps: [
     ['Preparo una partida ja començada.', startGame],

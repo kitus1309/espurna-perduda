@@ -126,11 +126,11 @@ export function createSim() {
   }, 2500);
 
   // ---- regles (idèntiques al servidor) ----
-  // el primer que respon una pregunta amb tron hi seu (però ningú no el guanya tres cops seguits)
+  // el primer que respon una pregunta amb tron hi seu, tants cops com el guanyi
   function doAnswer(me, qid, text) {
     const q = qdefs.find(x => x.id === qid);
     answers.push({ player: me.id, qdef: qid, answer: text, at: Date.now() });
-    if (!q.throne || snowing() || thrones.some(t => t.qdef === qid) || thrones.slice(-2).filter(t => t.player === me.id).length >= 2) return false;
+    if (!q.throne || snowing() || thrones.some(t => t.qdef === qid)) return false;
     thrones.push({ qdef: qid, player: me.id, used: false });
     say('Algú ja seu al Tron del Caganer… Tremoleu.');
     if (me.bot) botPutada(me);
