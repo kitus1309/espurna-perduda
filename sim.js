@@ -228,7 +228,7 @@ export function createSim() {
         throne: (() => { const t = thrones.find(t => t.player === me.id && !t.used); const q = thrones.find(t => t.player === me.id && !t.used && t.qdef != null) || t; return q ? { qdef: q.qdef, used: false, ...(q.only ? { only: q.only } : {}) } : null; })(),
         askCredits: me.askCredits, allySlots: me.allySlots, allyUsed: allyCount(me), notif: { ...(me.notif || {}) }, askReq: req ? { id: req.id, status: req.status, reply: req.reply || null } : null,
         order: lastOrder(me) },
-      game: { ...g, players: P.length, withFigure: P.filter(p => p.figure).length, picked: P.filter(p => p.target).length },
+      game: { ...g, features: { ...g.features }, players: P.length, withFigure: P.filter(p => p.figure).length, picked: P.filter(p => p.target).length },
       questions: qdefs.filter(q => q.launchedAt).sort((a, b) => a.launchedAt - b.launchedAt || a.id - b.id).map(q => ({ id: q.id, kind: q.kind, q: q.q, opts: q.opts, throne: q.throne })),
       figures: P.filter(p => p.figure).map(p => { const allyT = allySees(me, p), vis = p.id === me.id || p.id === me.target || g.status === 'revealed' || allyT;
         return { figure: p.figure, mine: p.id === me.id, chosen: P.some(x => x.target === p.id), visible: p.id === me.id || p.id === me.target || g.status === 'revealed', allyTarget: allyT, poop: poop(p), blocked: blocked(p),
@@ -257,7 +257,7 @@ export function createSim() {
         return { id: c.id, text: c.text, status: c.status, sent: c.photos.some(x => x.player === me.id), myVote: c.votes.find(v => v.voter === me.id)?.photo ?? null, photos: c.photos.length, won: c.wins.includes(me.id) }; })(),
       roster: P.filter(p => p.id !== me.id).map(p => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)),
       push: false,
-      confirm: ['confirmed', 'revealed'].includes(g.status) && tgt ? { name: tgt.name, wish: tgt.wish, correct: me.guess === tgt.id } : null,
+      confirm: ['confirmed', 'revealed'].includes(g.status) && tgt ? { name: tgt.name, wish: tgt.wish, correct: me.guess ? me.guess === tgt.id : null } : null,
       reveal: g.status === 'revealed' ? P.map(p => { const s = P.find(x => x.target === p.id); return { figure: p.figure, name: p.name, santa: s?.name, guessed: s ? s.guess === p.id : null }; }) : null,
     };
   }
@@ -357,7 +357,7 @@ export function createSim() {
       const last = orders.filter(o => o.batch === batch), launched = qdefs.filter(q => q.launchedAt);
       return { status: g.status, code: g.code, date: g.date, features: { ...g.features }, story: [...story].sort((a, b) => (a.told || Infinity) - (b.told || Infinity) || a.id - b.id).map(s => ({ id: s.id, text: s.text, told: !!s.told, unlock: s.unlock })), launched: launched.length,
         // un cop triades les figures, l'organitzador només veu figures (en ordre alfabètic), mai noms
-        players: (g.status === 'lobby' ? P : [...P].sort((x, y) => fig(x.figure).name.localeCompare(fig(y.figure).name))).map(p => ({ id: p.id, name: g.status === 'lobby' ? p.name : null, figure: g.status === 'lobby' ? null : p.figure, hasFigure: !!p.figure, picked: !!p.target, answered: answers.filter(a => a.player === p.id && launched.some(q => q.id === a.qdef)).length, asked: questions.filter(q => q.asker === p.id).length, askAnswered: questions.filter(q => q.asker === p.id && q.a).length, push: !!p.bot, credits: p.askCredits, tempted: betrayals.filter(b => b.traitor === p.id && b.status === 'pending').length, hunting: betrayals.filter(b => b.traitor === p.id && b.status === 'accepted' && !b.since).length, allySlots: p.allySlots, allyUsed: allyCount(p), allyWait: alliances.filter(a => a.a === p.id && a.status === 'pending' && !trapOf(a)).length })),
+        players: (g.status === 'lobby' ? P : [...P].sort((x, y) => fig(x.figure).name.localeCompare(fig(y.figure).name))).map(p => ({ id: p.id, name: g.status === 'lobby' ? p.name : null, figure: g.status === 'lobby' ? null : p.figure, hasFigure: !!p.figure, picked: !!p.target, answered: answers.filter(a => a.player === p.id && launched.some(q => q.id === a.qdef)).length, asked: questions.filter(q => q.asker === p.id).length, askAnswered: questions.filter(q => q.asker === p.id && q.a).length, push: !!p.bot, credits: p.askCredits, tempted: betrayals.filter(b => b.traitor === p.id && b.status === 'pending').length, hunting: betrayals.filter(b => b.traitor === p.id && b.status === 'accepted' && !b.since).length, guessed: !!p.guess, allySlots: p.allySlots, allyUsed: allyCount(p), allyWait: alliances.filter(a => a.a === p.id && a.status === 'pending' && !trapOf(a)).length })),
         qdefs: [...qdefs].sort((a, b) => (a.launchedAt || Infinity) - (b.launchedAt || Infinity) || a.id - b.id).map(q => ({ id: q.id, kind: q.kind, q: q.q, opts: q.opts, launched: !!q.launchedAt, throne: q.throne, rescat: q.rescat || null, throneTaken: thrones.some(t => t.qdef === q.id), answers: answers.filter(a => a.qdef === q.id).length })),
         personal: [...questions].reverse().map(q => ({ id: q.id, figure: byId(q.asker).figure, q: q.q, a: q.a || null })),
         betrayals: betrayals.filter(active).map(b => ({ id: b.id, figure: byId(b.traitor).figure, since: new Date(b.since).toISOString() })),

@@ -489,6 +489,15 @@ function clueList(f) {
   return rows.length ? `<div class="notebook"><ul>${rows.join('')}</ul></div>` : '<p class="hint">Encara no hi ha pistes: el Caganer encara no ha fet cap pregunta.</p>';
 }
 
+// L'aposta: es tria un nom i no compta fins que es toca el botó (betPick = el que has triat i encara no has enviat)
+let betPick = null;
+function betCard(f) {
+  const done = S.me.guess, pick = betPick ?? done ?? '', same = !pick || pick === done, who = S.roster.find(p => p.id === done);
+  return `<div class="card"><h3>🎯 La teva aposta</h3><p class="small muted">Qui s'amaga darrere ${esc(figl(f.figure))}?</p>
+    ${who ? `<p class="small">✅ Has apostat per <b>${esc(who.name)}</b>. La pots canviar mentre duri el joc.</p>` : ''}
+    <select data-act="guess" aria-label="Aposta"><option value="">Encara no ho sé</option>${S.roster.map(p => `<option value="${esc(p.id)}" ${pick === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+    <button class="btn wide" style="margin-top:10px" data-act="guess-send" ${same ? 'disabled' : ''}>${done ? 'Canvia l’aposta' : '🎯 Envia l’aposta'}</button></div>`;
+}
 function investiga() {
   const f = S.figures.find(x => x.figure === S.me.targetFigure), inv = S.investiga || {};
   if (!f) return '';
@@ -499,8 +508,7 @@ function investiga() {
   ${clueList(f)}
   ${inv.order ? `<div class="card spy"><h3>🕵️ Vigila a la quedada</h3><p>Aquesta figura ha de fer: <b>${esc(inv.order.text)}</b></p><p class="small muted">Qui ho fa, és ella.${inv.order.done === true ? ' Diu que l’ha complerta.' : inv.order.done === false ? ' No l’ha complerta!' : ''}</p></div>` : ''}
   ${askCard(inv)}
-  ${unlocked('aposta') ? `<div class="card"><h3>La teva aposta</h3><p class="small muted">Qui s'amaga darrere ${esc(figl(f.figure))}?</p>
-    <select data-act="guess" aria-label="Aposta"><option value="">Encara no ho sé</option>${S.roster.map(p => `<option value="${esc(p.id)}" ${S.me.guess === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>` : ''}`;
+  ${unlocked('aposta') ? betCard(f) : ''}`;
 }
 
 // Pregunta personal de sí o no: l'organitzador l'obre per a tothom o accepta qui la demana
@@ -1005,9 +1013,12 @@ let ntf = { to: 'all', t: '', b: '', feed: false, mine: null };
 const ntfName = p => p.figure ? fig(p.figure).name : p.name;
 const lastQ = () => A.qdefs.filter(q => q.launched).at(-1);
 const ntfPend = p => Math.max(0, (A.launched || 0) - (p.answered || 0));
+// qui encara no ha apostat (guessed ve del servidor: només diu si ho ha fet, mai per qui)
+const noBet = () => unlocked('aposta') ? A.players.filter(p => p.figure && p.guessed === false) : [];
 function ntfTargets() {
   if (ntf.to === 'all') return A.players;
   if (ntf.to === 'pending') return A.players.filter(ntfPend);
+  if (ntf.to === 'nobet') return noBet();
   return A.players.filter(p => p.id === ntf.to);
 }
 // omple els comodins; amb diversos destinataris, {nom} es converteix en la llista de figures
@@ -1019,7 +1030,7 @@ function ntfFill(s, list) {
 }
 const NTF_TAGS = ['nom', 'pendents', 'pregunta', 'respostes', 'queden', 'total', 'dies'];
 // les plantilles de serie només surten quan tenen sentit (p. ex. el recompte, si ja hi ha alguna pregunta llançada)
-const ntfFits = a => !(/\{(pregunta|respostes|queden)\}/.test(a.t + a.b) && !lastQ()) && !(/\{pendents\}/.test(a.t + a.b) && !A.launched) && !(/\{dies\}/.test(a.t + a.b) && daysLeft() == null);
+const ntfFits = a => !(a.g === 'aposta' && !unlocked('aposta')) && !(/\{(pregunta|respostes|queden)\}/.test(a.t + a.b) && !lastQ()) && !(/\{pendents\}/.test(a.t + a.b) && !A.launched) && !(/\{dies\}/.test(a.t + a.b) && daysLeft() == null);
 function ntfPreview() {
   const list = ntfTargets();
   if (!list.length) return '<p class="small muted">Ningú no compleix aquesta condició ara mateix. 🎉</p>';
@@ -1033,8 +1044,9 @@ function ntfPreview() {
 function notifyCard() {
   if (!admin || !A || S.game.status === 'revealed') return '';
   const pend = A.players.filter(ntfPend).length, lib = ntfLib();
-  if (ntf.to !== 'all' && ntf.to !== 'pending' && !A.players.some(p => p.id === ntf.to)) ntf.to = 'all';
-  const GR = { recorda: '⏰ Per recordar que contestin', recompte: '📊 Recompte', general: '🎄 Per a tothom' };
+  if (ntf.to === 'nobet' && !unlocked('aposta')) ntf.to = 'all';
+  if (!['all', 'pending', 'nobet'].includes(ntf.to) && !A.players.some(p => p.id === ntf.to)) ntf.to = 'all';
+  const GR = { aposta: '🎯 Per recordar que apostin', recorda: '⏰ Per recordar que contestin', recompte: '📊 Recompte', general: '🎄 Per a tothom' };
   const chips = Object.entries(GR).map(([g, l]) => { const xs = AVISOS.map((a, i) => [a, i]).filter(([a]) => a.g === g && ntfFits(a)); return xs.length ? `<p class="small muted" style="margin:8px 0 0">${l}</p><div class="chips">${xs.map(([a, i]) => `<button class="chip" data-act="ntf-tpl" data-i="${i}">${esc(a.t.replace(/\{\w+\}/g, '…'))}</button>`).join('')}</div>` : ''; }).join('');
   const mine = lib.length ? `<p class="small muted" style="margin:8px 0 0">⭐ Les teves</p><div class="chips">${lib.map((a, i) => `<button class="chip ${ntf.mine === i ? 'on' : ''}" data-act="ntf-mine" data-i="${i}">${esc((a.t || a.b).slice(0, 40))}</button>`).join('')}</div>` : '';
   const n = ntfTargets().length;
@@ -1043,6 +1055,7 @@ function notifyCard() {
     <label for="ntf-to">A qui?</label><select id="ntf-to" data-ntf="to">
       <option value="all" ${ntf.to === 'all' ? 'selected' : ''}>👥 Tothom (${A.players.length})</option>
       ${A.launched ? `<option value="pending" ${ntf.to === 'pending' ? 'selected' : ''}>⏰ Qui té preguntes per contestar (${pend})</option>` : ''}
+      ${unlocked('aposta') ? `<option value="nobet" ${ntf.to === 'nobet' ? 'selected' : ''}>🎯 Qui encara no ha apostat (${noBet().length})</option>` : ''}
       ${A.players.map(p => `<option value="${esc(p.id)}" ${ntf.to === p.id ? 'selected' : ''}>${p.push ? '🔔' : '🔕'} ${esc(ntfName(p))}${A.launched ? ` · ${p.answered} de ${A.launched}` : ''}</option>`).join('')}</select>
     ${chips}${mine}
     <label for="ntf-t" style="margin-top:10px">Títol</label><input id="ntf-t" data-ntf="t" maxlength="80" value="${esc(ntf.t)}" placeholder="El Caganer 💩">
@@ -1077,7 +1090,7 @@ function adminTab() {
   const SECS = [['resum', '🏠', 'Avui'], ...(conf ? [] : [['preguntes', '❓', 'Preguntes'], ['historia', '📜', 'Història']]), ['avisos', '📣', 'Avisos'], ...(playing() ? [['mes', '🎛️', 'Més']] : []), ...(SUPER.includes(A.code) ? [['totes', '🌍', 'Totes']] : [])];
   if (!SECS.some(([k]) => k === asec)) asec = 'resum';
   const nav = `<nav class="asec">${SECS.map(([k, e, l]) => `<button data-act="asec" data-k="${k}" ${asec === k ? 'aria-current="page"' : ''}><span aria-hidden="true">${e}</span>${l}${k === 'preguntes' && reqs ? `<i class="badge">${reqs}</i>` : ''}</button>`).join('')}</nav>`;
-  const body = { resum: () => todayCard() + adminCard(), preguntes: () => (playing() ? askAdminCard() : '') + qEditor(), historia: storyCard, avisos: notifyCard, mes: () => contestAdminCard() + featuresCard() + temptCard() + ordersCard() + (PEEK[A.code] ? superCard(true) : ''), totes: superCard }[asec]();
+  const body = { resum: () => todayCard() + adminCard(), preguntes: () => (playing() ? askAdminCard() : '') + qEditor(), historia: storyCard, avisos: notifyCard, mes: () => contestAdminCard() + featuresCard() + betsCard() + temptCard() + ordersCard() + (PEEK[A.code] ? superCard(true) : ''), totes: superCard }[asec]();
   return `<h2>Organitza</h2>${nav}${body}`;
 }
 // «Totes»: totes les partides creades (només per a l'organitzador de les partides de SUPER; el servidor també ho comprova).
@@ -1225,6 +1238,14 @@ function featuresCard() {
   return `<div class="card"><h3>Què hi ha obert</h3><p class="small muted">Engega-ho quan vulguis. Quan n’engeguis una, el Caganer ho anunciarà a tothom.</p>
     <ul class="toggles">${Object.entries(FEATURES).map(([k, f]) => `<li><div><b>${f.e} ${esc(f.title)}</b><br><span class="small muted">${esc(f.text)}</span></div>
       <button class="switch ${F[k] ? 'on' : ''}" data-act="feat" data-k="${k}" data-on="${F[k] ? '' : '1'}" role="switch" aria-checked="${!!F[k]}" aria-label="${esc(f.title)}"><span></span></button></li>`).join('')}</ul></div>`;
+}
+// Qui ha apostat i qui no (mai per qui), només amb les apostes obertes
+function betsCard() {
+  if (!unlocked('aposta')) return '';
+  const ps = A.players.filter(p => p.figure && p.guessed != null), yes = ps.filter(p => p.guessed), no = noBet(); if (!ps.length) return '';
+  const row = (t, l) => l.length ? `<h4>${t} (${l.length})</h4><div class="minigrid">${l.map(p => `<div class="mini-f" style="cursor:default">${img(p.figure)}<span>${esc(fig(p.figure).name)}</span></div>`).join('')}</div>` : '';
+  return `<div class="card"><h3>🎯 Apostes</h3><p class="small muted">${no.length ? `Han apostat <b>${yes.length} de ${ps.length}</b>.` : 'Ja ha apostat tothom. 🎉'} No hi surt mai per qui han apostat.</p>
+    ${row('⏳ Encara no han apostat', no)}${no.length ? '<button class="btn sm ghost" style="margin-top:10px" data-act="ntf-nobet">📣 Recorda’ls-ho</button>' : ''}${row('✅ Ja han apostat', yes)}</div>`;
 }
 // Aliats i traïdors: l'organitzador tempta qui vol (tants cops com vulgui, també la mateixa figura) o regala aliats de més.
 // Veu qui està traint (no pas a qui) i ho pot aturar.
@@ -1393,7 +1414,7 @@ document.addEventListener('change', async e => {
   if (t.dataset.ntf === 'feed') { ntf.feed = t.checked; return; }
   if (t.dataset.rescat) { t.blur(); act('pes_admin_q_rescat', { p_admin: admin, p_id: +t.dataset.rescat, p_text: t.value }, t.value ? 'Repte triat.' : 'Repte a l’atzar.'); return; }
   if (t.dataset.pick) { orderPick[t.dataset.pick] = t.value; if (!t.value) delete orderPick[t.dataset.pick]; LS.set('orderPick', orderPick); t.blur(); return; }
-  if (t.dataset.act === 'guess' && t.value) act('pes_guess', { p_token: token, p_player: t.value }, 'Aposta guardada.');
+  if (t.dataset.act === 'guess') { betPick = t.value || null; t.blur(); render(); return; }
   if (t.dataset.act === 'cphoto' && t.files?.[0]) { try { const url = await photoDataUrl(t.files[0]); await act('pes_contest_photo', { p_token: token, p_photo: url }, 'Foto enviada al concurs!'); } catch { toast('No s’ha pogut llegir la foto.'); } }
   if (t.dataset.act === 'tphoto' && t.files?.[0]) { try { const url = await photoDataUrl(t.files[0]); const r = await act('pes_thaw_photo', { p_token: token, p_photo: url }); if (r) toast('Foto enviada! Ara el Caganer ha de dir si és prou calenta. 👀'); } catch { toast('No s’ha pogut llegir la foto.'); } }
   if (t.dataset.act === 'rescue' && t.files?.[0]) { try { const url = await photoDataUrl(t.files[0]); await act('pes_rescue', { p_token: token, p_photo: url }, 'Foto enviada! Ara vota el grup.'); } catch { toast('No s’ha pogut llegir la foto.'); } }
@@ -1516,8 +1537,11 @@ document.addEventListener('click', async e => {
     case 'asec': asec = t.dataset.k; LS.set('asec', asec); if (asec === 'totes') SUP = null; render(); scrollTo(0, 0); break;
     case 'sup-reload': SUP = null; render(); break;
     case 'sup-open': supOpen = supOpen === t.dataset.k ? null : t.dataset.k; render(); break;
+    case 'guess-send': { if (!betPick) break; t.disabled = true; const r = await act('pes_guess', { p_token: token, p_player: betPick }, 'Aposta enviada!'); if (r) betPick = null; render(); break; }
+    // si al missatge hi ha un text teu es respecta; si està buit o és una plantilla de serie, s'hi posa la de les apostes
+    case 'ntf-nobet': { ntf.to = 'nobet'; const a = AVISOS.find(x => x.g === 'aposta'); if (!ntf.b.trim() || AVISOS.some(x => x.b === ntf.b)) { ntf.t = a.t; ntf.b = a.b; ntf.mine = null; } asec = 'avisos'; LS.set('asec', asec); render(); scrollTo(0, 0); break; }
     case 'ntf-behind': { ntf.to = 'pending'; const a = AVISOS.find(x => x.g === 'recorda' && ntfFits(x)); if (a && !ntf.b.trim()) { ntf.t = a.t; ntf.b = a.b; ntf.mine = null; } asec = 'avisos'; LS.set('asec', asec); render(); scrollTo(0, 0); break; }
-    case 'ntf-tpl': { const a = AVISOS[+t.dataset.i]; ntf.t = a.t; ntf.b = a.b; ntf.mine = null; if (a.g === 'recorda' && ntf.to === 'all' && A.launched) ntf.to = 'pending'; render(); break; }
+    case 'ntf-tpl': { const a = AVISOS[+t.dataset.i]; ntf.t = a.t; ntf.b = a.b; ntf.mine = null; if (a.g === 'recorda' && ntf.to === 'all' && A.launched) ntf.to = 'pending'; if (a.g === 'aposta' && ['all', 'pending'].includes(ntf.to)) ntf.to = 'nobet'; render(); break; }
     case 'ntf-mine': { const a = ntfLib()[+t.dataset.i]; if (a) { ntf.t = a.t; ntf.b = a.b; ntf.mine = +t.dataset.i; } render(); break; }
     case 'ntf-tag': { const el = $('#ntf-b'), k = `{${t.dataset.k}}`, i = el.selectionStart ?? el.value.length; el.value = el.value.slice(0, i) + k + el.value.slice(el.selectionEnd ?? i); ntf.b = el.value; el.defaultValue = el.value; el.focus(); el.setSelectionRange(i + k.length, i + k.length); $('#ntf-prev').innerHTML = ntfPreview(); break; }
     case 'ntf-save': { if (!ntf.b.trim()) { toast('Primer escriu el missatge.'); break; } const lib = ntfLib(), a = { t: ntf.t.trim(), b: ntf.b.trim() }; if (t.dataset.upd && ntf.mine != null) lib[ntf.mine] = a; else { lib.push(a); ntf.mine = lib.length - 1; } LS.set('ntfLib', lib); toast('Plantilla desada.'); render(); break; }

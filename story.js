@@ -261,6 +261,8 @@ export const WISH = {
 // Comodins: {nom} figura de qui el rep · {pendents} preguntes que li falten · {pregunta} l'última pregunta
 // {respostes} quants l'han contestat · {queden} quants no · {total} quantes figures · {dies} dies pel sopar
 export const AVISOS = [
+  { g: 'aposta', t: '🎯 Encara no has apostat!', b: '{nom}, mulla’t d’una vegada: qui s’amaga darrere la figura que vas triar? Fes l’aposta a Investiga, que callar no és una estratègia.' },
+  { g: 'aposta', t: '🎰 Es busquen valents', b: '{nom}, les apostes són obertes i la teva no hi és. Digues un nom, encara que sigui a la babalà!' },
   { g: 'recorda', t: '🔔 Ep, {nom}!', b: 'Tens preguntes sense contestar ({pendents}). Què passa, que t’has quedat encallat a la menjadora?' },
   { g: 'recorda', t: '💩 El Caganer t’està mirant', b: '{nom}, et veig des de darrere la roca i encara no has contestat. No em facis fer força, que ja en faig prou.' },
   { g: 'recorda', t: '📜 Telegrama urgent', b: 'STOP. {nom} NO HA CONTESTAT. STOP. EL CAGANER S’IMPACIENTA. STOP. CONTESTA «{pregunta}». STOP.' },
