@@ -1084,7 +1084,7 @@ function adminTab() {
 // Mai lliga persona amb figura ni diu qui regala a qui.
 const SUPER = ['VNNBH'];
 // Organitzadors d'altres partides que poden fer una ullada a una partida concreta, a sota de tot de «Més» (el servidor també ho comprova)
-const PEEK = { UEJM5: 'VNNBH' };
+const PEEK = { UEJM5: 'VNNBH', YN4EV: 'VNNBH' };
 let SUP = null, supBusy = false, supOpen = null;
 async function loadSuper() {
   if (supBusy) return; supBusy = true;
