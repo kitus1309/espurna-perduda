@@ -101,7 +101,7 @@ export const HISTORIA = [
   { text: 'He trobat petjades de camell al costat del riu… i, al costat, trossos de paper de vàter mig rosegats. Això comença a fer pudor, i per una vegada no sóc jo.' },
   { unlock: 'peix', text: 'Avui el Pescador ha arribat arrossegant un peix enorme pel riu de paper de plata. Era veritat! Des d’ara és el Pescador Sincer… tot i que el peix fa una pudor que ni jo, i mira que tinc nivell.' },
   { text: 'He passat revista al pessebre i sembla l’endemà de la Festa Major: figures estirades a la molsa, una que dorm dins el riu de paper de plata, una altra abraçada al porró… Quanta ressaca, collons! I després diuen que el guarro sóc jo.' },
-  { unlock: 'aposta', text: 'Ha arribat el Tió i diu que només caga per a qui s’hi juga alguna cosa. Obro les apostes: digueu qui creieu que s’amaga darrere la figura que vau triar. Qui l’encerti, ho sabrà tothom el dia del sopar.' },
+  { unlock: 'aposta', text: 'Ha arribat el Tió i diu que només caga per a qui s’hi juga alguna cosa. Obro les apostes: digueu qui creieu que s’amaga darrere la figura que vau triar. El dia del sopar, qui falli farà penitència, i qui no aposti, doble!' },
   { unlock: 'nevada', text: 'NEVADA! M’he llevat i el pessebre és blanc: la neu tapa les figures i no se’ls veu ni una pista, el meu tron s’ha glaçat (i jo hi tenia el cul enganxat) i els missatges dels aliats s’han quedat congelats pel camí. Per desglaçar-ho, envieu-me fotos de coses calentes (me les miro una per una, o sigui que res de fer trampa). Mentrestant, a llançar boles de neu! Si no, es fondrà sol en 24 hores.' },
   { unlock: 'gall', text: 'La Castanyera li ha fet al Gall uns caramels de mel i farigola i… QUIQUIRIQUÍ! Ha recuperat la veu. Des d’ara és el Gall Cantaire, i no calla ni amb un mitjó a la boca. Aneu-vos acostumant a llevar-vos d’hora.' },
   { unlock: 'dempeus', text: 'Prou de jeure! Una galleda d’aigua del riu, un raig de colònia i un crit dels meus: tothom dempeus, que ve Nadal i aquest pessebre fa vergonya. Les figures que eren per terra ja tornen a estar ben dretes al seu lloc. Qui torni a caure, el deixo estirat fins al sopar.' },
@@ -198,6 +198,13 @@ export const CONCURSOS = [
   'Una escultura feta només amb torrons, neules o galetes.',
 ];
 // Reptes de rescat: fotos que NO delatin qui ets (res de cares, mans ni coses de casa reconeixibles)
+// Penitències del sopar: en surt una per a qui falla l'aposta, i dues per a qui no n'ha feta cap
+export const PENITENCIES = [
+  'Canta una nadala dret i amb sentiment.', 'Serveix el cava a tothom.', 'Fes cagar el tió amb els ulls tapats.', 'Recita un poema de Nadal dalt d’una cadira.',
+  'Fes la postura del Caganer fins que algú et faci una foto.', 'Fes un brindis per qui tens a la dreta.', 'Porta un barret de tovalló fins als postres.', 'Parla com un dels Reis fins al proper plat.',
+  'Desembolica el teu regal amb una sola mà.', 'Imita algú de la taula fins que endevinin qui és.', 'Fes el so de tres animals del pessebre.', 'Reparteix els torrons a tothom.',
+  'Fes un compliment a cada persona de la taula.', 'Explica un acudit. Si ningú no riu, un altre.', 'Balla una nadala sense música.', 'Recull els plats de tothom.',
+];
 export const RESCATS = [
   'Dibuixa el Caganer en un paper i fes-ne una foto.',
   'Disfressa una fruita de Pare Noel i fes-li una foto.',

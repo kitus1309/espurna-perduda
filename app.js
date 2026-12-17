@@ -1,4 +1,4 @@
-import { FIGURES, fig, figl, figPic, setFeatures, TUTORIAL, FEATURES, CAGANER_NO, HISTORIA, FINAL, RESCATS, CONCURSOS, ORDRES, PUTADES, WISH, AVISOS, UNLOCKS, QBANK } from './story.js';
+import { FIGURES, fig, figl, figPic, setFeatures, TUTORIAL, FEATURES, CAGANER_NO, HISTORIA, FINAL, RESCATS, PENITENCIES, CONCURSOS, ORDRES, PUTADES, WISH, AVISOS, UNLOCKS, QBANK } from './story.js';
 import { startRec, stopRec, recording, distort, play, photoDataUrl } from './audio.js';
 
 const SB = 'https://qzzgtmmvtqctpqhirqqv.supabase.co';
@@ -495,6 +495,7 @@ function betCard(f) {
   const done = S.me.guess, pick = betPick ?? done ?? '', same = !pick || pick === done, who = S.roster.find(p => p.id === done);
   return `<div class="card"><h3>🎯 La teva aposta</h3><p class="small muted">Qui s'amaga darrere ${esc(figl(f.figure))}?</p>
     ${who ? `<p class="small">✅ Has apostat per <b>${esc(who.name)}</b>. La pots canviar mentre duri el joc.</p>` : ''}
+    <p class="small muted">💩 El dia del sopar, qui falla fa <b>una penitència</b>. Qui no aposta, <b>dues</b>.</p>
     <select data-act="guess" aria-label="Aposta"><option value="">Encara no ho sé</option>${S.roster.map(p => `<option value="${esc(p.id)}" ${pick === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
     <button class="btn wide" style="margin-top:10px" data-act="guess-send" ${same ? 'disabled' : ''}>${done ? 'Canvia l’aposta' : '🎯 Envia l’aposta'}</button></div>`;
 }
@@ -647,6 +648,19 @@ const kick = t => `<p class="w-kick up">${t}</p>`;
 const aFig = f => { const l = figl(f); return l.startsWith('el ') ? 'Al ' + l.slice(3) : l.startsWith('l’') ? 'A l’' + l.slice(2) : 'A ' + l; };
 const letters = (t, d0 = 0.15) => { let i = 0; return t.split('\n').map(line => line.split(' ').map(w => `<span class="w-w">${[...w].map(c => `<span class="w-l" style="--d:${(d0 + i++ * 0.06).toFixed(2)}s">${esc(c)}</span>`).join('')}</span>`).join(' ')).join('<br>'); };
 
+// Les penitències de les apostes: una per a qui ha fallat, dues per a qui no ha apostat. Només si algú ha apostat.
+// Surten a l'atzar però segons l'id de cadascú, així tots els mòbils ensenyen les mateixes.
+const hash = s => [...String(s)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+function penitSlides(P, add) {
+  if (!P.some(p => p.bet)) return;
+  const bad = P.filter(p => !p.guessedMine).sort((a, b) => !!b.bet - !!a.bet || (a.id < b.id ? -1 : 1)); if (!bad.length) return;
+  const seed = P.map(p => p.id).sort().join(), bag = PENITENCIES.map(t => [hash(seed + t), t]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  let n = 0; const next = () => bag[n++ % bag.length], list = bad.map(p => ({ p, t: p.bet ? [next()] : [next(), next()] }));
+  for (let i = 0; i < list.length; i += 5) { const part = list.slice(i, i + 5);
+    add(`${kick('💩 Penitències')}<p class="w-sub up" style="--d:.2s">Qui falla l’aposta, la paga. Qui no ha apostat, doble.</p><div class="w-asks">${part.map(({ p, t }, j) => `<div class="up" style="--d:${0.5 + j * 0.5}s">${img(p.figure)}<div><span>💩 ${esc(p.name)} · ${p.bet ? 'ha fallat' : 'no ha apostat'}</span>${t.map(x => `<b>${esc(x)}</b>`).join('')}</div></div>`).join('')}</div>`, 9000,
+      { fx: '💩', snd: 'fart', card: { kick: '💩 Penitències', figs: part.slice(0, 4).map(x => x.p), sub: `Els toca penitència per l’aposta: ${andJoin(part.map(x => x.p.name))}.` } }); }
+}
+
 // Cada diapositiva: el que es veu (html), quant dura (ms), els efectes (fx) i la imatge per compartir (card)
 function wrapSlides() {
   const P = W.players, T = W.totals, Q = W.questions, out = [];
@@ -716,7 +730,8 @@ function wrapSlides() {
   }
 
   const det = P.filter(p => p.guessedMine);
-  if (det.length) award('🔍 Detectius de primera', det, `${det.length > 1 ? 'Van endevinar' : 'Va endevinar'} qui s’amagava darrere la seva figura. ${det.length === P.length ? 'Tots! Massa fàcil, aquest any.' : 'La resta, detectius de pa sucat amb oli.'}`, '🔍', 'Qui va endevinar a qui feia el regal?');
+  if (det.length) award('🔍 Detectius de primera', det, `${det.length > 1 ? 'Van endevinar' : 'Va endevinar'} qui s’amagava darrere la seva figura. ${det.length === P.length ? 'Tots! Massa fàcil, aquest any.' : 'La resta, detectius de pa sucat amb oli. Si la penitència d’algú us sembla fluixa, la podeu canviar.'}`, '🔍', 'Qui va endevinar a qui feia el regal?');
+  penitSlides(P, add);
 
   const asked = shuffle(P.flatMap(p => p.asked.filter(x => x.a).map(x => ({ p, ...x })))).slice(0, 3);
   if (asked.length) add(`${kick('❓ Preguntes de sí o no')}<div class="w-asks">${asked.map((x, i) => `<div class="up" style="--d:${0.4 + i * 0.6}s">${img(x.p.figure)}<div><span>${esc(aFig(x.p.figure))}:</span><b>«${esc(x.q)}»</b><i style="--d:${0.9 + i * 0.6}s">${esc(x.a)}</i></div></div>`).join('')}</div>`, 9000,

@@ -269,7 +269,7 @@ export function createSim() {
       const cnt = (l, k) => l.reduce((o, x) => (o[x[k]] = (o[x[k]] || 0) + 1, o), {}), qs = qdefs.filter(q => q.launchedAt).sort((x, y) => x.launchedAt - y.launchedAt || x.id - y.id);
       return { started: new Date(Date.now() - 20 * DAY).toISOString(), questions: qs.map(q => ({ id: q.id, kind: q.kind, q: q.q, opts: q.opts })),
         players: P.filter(p => p.figure).map(p => { const s = P.find(x => x.target === p.id);
-          return { id: p.id, figure: p.figure, name: p.name, wish: p.wish, santa: s?.name || null, guessed: !!s && s.guess === p.id, guessedMine: !!p.target && p.guess === p.target,
+          return { id: p.id, figure: p.figure, name: p.name, wish: p.wish, santa: s?.name || null, guessed: !!s && s.guess === p.id, guessedMine: !!p.target && p.guess === p.target, bet: !!p.guess,
             answers: qs.flatMap(q => answers.filter(x => x.player === p.id && x.qdef === q.id).map(x => ({ qdef: x.qdef, answer: /^(data|tts):/.test(x.answer) ? 'AUDIO' : x.answer, secs: Math.max(0, Math.round(((x.at || q.launchedAt) - q.launchedAt) / 1000)) }))),
             asked: s ? questions.filter(q => q.asker === s.id).map(({ q, a }) => ({ q, a })) : [],
             orders: orders.filter(o => o.player === p.id).sort((x, y) => x.batch - y.batch).map(o => ({ text: o.text, done: o.done ?? null })),
@@ -387,7 +387,7 @@ export function createSim() {
     pes_admin_feature: a => {
       if (!['pregunta', 'aliats', 'carta', 'aposta'].includes(a.p_key)) fail('NO_PERMIS'); if (!['playing', 'confirmed'].includes(g.status)) fail('ENCARA_NO');
       const was = !!g.features[a.p_key]; g.features[a.p_key] = !!a.p_on; if (!a.p_on || was) return;
-      say({ pregunta: 'Nou! Ja podeu demanar al Caganer fer una pregunta de sí o no a la figura que vau triar.', aliats: 'Nou! Cadascú pot triar un aliat, i acceptar tots els que el triïn. Veureu les pistes de la figura que investiga… si hi veieu la vostra cara, ja sabeu qui us fa el regal!', carta: 'Nou! Ja podeu omplir la carta de desitjos.', aposta: 'Nou! Toca apostar: qui s’amaga darrere la figura que vas triar?' }[a.p_key]);
+      say({ pregunta: 'Nou! Ja podeu demanar al Caganer fer una pregunta de sí o no a la figura que vau triar.', aliats: 'Nou! Cadascú pot triar un aliat, i acceptar tots els que el triïn. Veureu les pistes de la figura que investiga… si hi veieu la vostra cara, ja sabeu qui us fa el regal!', carta: 'Nou! Ja podeu omplir la carta de desitjos.', aposta: 'Nou! Toca apostar: qui s’amaga darrere la figura que vas triar? El dia del sopar, qui falli farà una penitència. Qui no aposti, dues!' }[a.p_key]);
       const bots = P.filter(p => p.bot);
       if (a.p_key === 'aposta') bots.forEach(b => { b.guess = Math.random() < 0.6 ? b.target : pick(P.filter(x => x.id !== b.id)).id; });
       if (a.p_key === 'pregunta') botRequest();
