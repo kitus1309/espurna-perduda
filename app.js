@@ -300,7 +300,7 @@ function putadaUI() {
   if (only && putKind !== only) putKind = only;
   if (!putKind) return `<b>Collons, has guanyat el tron!</b> Va, fot-li una putada a algú:<div class="puts">${PUTADES.filter(p => p.id !== 'robar' || stealOpen()).map(p => `<button class="put" data-act="put" data-k="${p.id}"><span>${p.e}</span><b>${esc(p.title)}</b><small>${esc(p.text)}</small></button>`).join('')}</div>`;
   const p = PUTADES.find(x => x.id === putKind);
-  return `${only ? '<b>🏆 Has guanyat el concurs i seus al tron!</b> Però aquest tron només serveix per robar. ' : ''}<b>${p.e} ${esc(p.title)}</b>: a qui li fotem?${only ? ` <span class="small">${esc(p.text)}</span>` : ''}${putKind === 'rumor' ? '<input id="rumor" maxlength="140" placeholder="Diuen que…" style="margin:8px 0">' : ''}
+  return `${only ? '<b>🏆 Has guanyat el concurs i seus al tron!</b> Però aquest tron només serveix per robar. ' : ''}<b>${p.e} ${esc(p.title)}</b>: a qui li fotem?${only ? ` <span class="small">${esc(p.text)}</span>` : ''}${putKind === 'rumor' ? '<input id="rumor" maxlength="140" placeholder="Escriu aquí el rumor: diuen que…" style="margin:8px 0">' : ''}
     <div class="minigrid">${S.figures.filter(f => !f.mine).map(f => `<button class="mini-f" data-act="victim" data-fig="${esc(f.figure)}">${img(f.figure)}<span>${esc(fig(f.figure).name)}</span></button>`).join('')}</div>
     ${only ? '' : '<button class="btn sm ghost" data-act="put" data-k="">Enrere</button>'}`;
 }
@@ -1452,8 +1452,12 @@ document.addEventListener('click', async e => {
     case 'listen': { const src = await api('pes_audio', { p_token: token, p_figure: f, p_qdef: +t.dataset.q }).catch(() => null); play(src, !!t.dataset.sq); break; }
     case 'put': putKind = t.dataset.k || null; render(); break;
     case 'victim': {
-      const txt = $('#rumor')?.value, k = putKind, r = await act('pes_putada', { p_token: token, p_kind: k, p_figure: f, p_text: txt || null }, k === 'robar' ? null : 'Putada feta. Mua-ha-ha!');
+      const txt = $('#rumor')?.value.trim(), k = putKind;
+      // el rumor s'ha d'escriure abans de triar la víctima
+      if (k === 'rumor' && !txt) { toast('Escriu primer el rumor i després tria a qui li fots.'); $('#rumor')?.focus(); break; }
+      const r = await act('pes_putada', { p_token: token, p_kind: k, p_figure: f, p_text: txt || null }, k === 'robar' ? null : 'Putada feta. Mua-ha-ha!');
       if (k === 'robar' && r) toast(r === 'ROBADA' ? `Pregunta robada a ${figl(f)}! Ara en tens una més. Mua-ha-ha! 🦹` : `${fig(f).name} no tenia cap pregunta per fer. T’has quedat amb les mans buides! 🤷`);
+      if (!r) break; // si ha fallat, no es perd el que has escrit
       putKind = null; render(); break;
     }
     case 'demo-photo': act('pes_rescue', { p_token: token, p_photo: 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="280"><rect width="400" height="280" fill="#f3efe6"/><circle cx="200" cy="115" r="62" fill="#e8c4a0"/><circle cx="178" cy="100" r="7" fill="#333"/><circle cx="222" cy="100" r="7" fill="#333"/><path d="M128 135 q72 110 144 0 q-8 78 -72 88 q-64 -10 -72 -88z" fill="#fff"/><text x="200" y="265" font-size="18" text-anchor="middle" font-family="sans-serif">Barba d’escuma (foto de prova)</text></svg>'))) }, 'Foto enviada! Ara vota el grup.'); break;
