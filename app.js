@@ -143,7 +143,8 @@ function tabs() {
   const t = [['pessebre', 'El Caganer', '📣']];
   if (S.me.targetFigure) t.push(['investiga', 'Investiga', '🔍']);
   t.push(['jo', 'La meva figura', '🙋']);
-  if (unlocked('aliats') || S.alliances.length) t.push(['aliats', 'Aliats', '🤝']);
+  // quan ja se sap a qui es regala (o amb el pessebre girat) la pàgina dels aliats desapareix
+  if (playing() && (unlocked('aliats') || S.alliances.length)) t.push(['aliats', 'Aliats', '🤝']);
   if (admin && A) t.push(['admin', 'Organitza', '⚙️']);
   return t;
 }
@@ -177,7 +178,7 @@ function render() {
   else if (S.game.status === 'lobby') { view = null; app.innerHTML = S.me.figure ? lobby() : pickOwn(); }
   else if (S.game.status === 'picking') { view = null; app.innerHTML = S.me.targetFigure ? pickWait() : pickTarget(); }
   else if (S.confirm && !LS.get('confSeen')) { view = 'confirm'; app.innerHTML = confirmScreen(); }
-  else { view = null; app.innerHTML = ({ pessebre, investiga, jo, aliats, admin: adminTab }[tab] || pessebre)(); }
+  else { view = null; if (tab === 'aliats' && !playing()) tab = 'pessebre'; app.innerHTML = ({ pessebre, investiga, jo, aliats, admin: adminTab }[tab] || pessebre)(); }
   if (token && S && isIOS && !standalone && !SIM && !view) app.insertAdjacentHTML('afterbegin', `<div class="card k" style="--k:#3a86ff"><h3>📲 Passa a l’app</h3><p class="small">A l’iPhone només et poden arribar avisos des de l’app instal·lada.</p>
     <ol class="small steps"><li><button class="btn sm" data-act="copylink">Copia el meu enllaç</button></li><li>Toca <b>Compartir</b> → <b>Afegeix a la pantalla d’inici</b>.</li><li>Obre l’app, toca <b>«Ja hi jugo»</b> i enganxa l’enllaç.</li></ol></div>`);
   renderTabs(); renderSheet();
