@@ -394,7 +394,7 @@ export function createSim() {
     },
     pes_admin_story_save: a => { if (!String(a.p_text || '').trim()) fail('BUIT'); if (a.p_id == null) story.push({ id: Math.max(499, ...story.map(s => s.id)) + 1, text: a.p_text.trim().slice(0, 600), unlock: a.p_unlock || null, told: false }); else { const s = story.find(x => x.id === a.p_id && !x.told) || fail('JA_EXPLICAT'); s.text = a.p_text.trim().slice(0, 600); s.unlock = a.p_unlock || null; } },
     pes_admin_story_del: a => { const s = story.find(x => x.id === a.p_id && !x.told) || fail('JA_EXPLICAT'); story = story.filter(x => x !== s); },
-    pes_admin_story_tell: a => { if (g.status === 'revealed') fail('JA_ACABAT'); const s = story.find(x => x.id === a.p_id && !x.told) || fail('JA_EXPLICAT'); if (s.unlock && g.status !== 'playing') fail('ENCARA_NO'); s.told = Date.now(); say(s.text, null, 'historia');
+    pes_admin_story_tell: a => { if (g.status === 'revealed') fail('JA_ACABAT'); const s = story.find(x => x.id === a.p_id && !x.told) || fail('JA_EXPLICAT'); if (s.unlock && g.status !== 'playing' && !(g.status === 'confirmed' && ['carta', 'camell', 'dempeus', 'gall', 'tio', 'peix'].includes(s.unlock))) fail('ENCARA_NO'); s.told = Date.now(); say(s.text, null, 'historia');
       if (s.unlock === 'ask') { g.features.ask = true; P.forEach(p => { p.askCredits++; }); askReqs.filter(r => r.status === 'pending').forEach(r => { r.status = 'accepted'; }); botsAsk(); }
       else if (s.unlock === 'dempeus') g.features.dempeus = qdefs.filter(q => q.launchedAt).length;
       else if (s.unlock === 'nevada') { snow = []; g.features.nevada = { id: Date.now(), until: new Date(Date.now() + DAY).toISOString() }; botsHot(); }
